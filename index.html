@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>Constância</title>
-<meta name="claude:search" content="App de checklist e organização de tarefas com hábitos diários, tarefas pontuais e uma métrica de comportamento própria: índice de conclusão dos últimos 7 dias, sequência, adiamentos e dia mais forte. Funciona como um tracker de hábitos e to-do list, com objetivos semanais e mensais e tema claro e escuro.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
 <style>
@@ -24,16 +23,18 @@ header{display:flex;justify-content:space-between;align-items:baseline;margin-bo
 .tabs button[aria-selected=true]{background:var(--card);color:var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
 .add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
-.add input{grid-column:1/3}
-input,select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-width:0}
-.add button{grid-column:1/3;background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px;font:600 16px inherit;font-family:inherit;cursor:pointer}
+.add .f{grid-column:1/3}
+.add button.go,.grow button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px;font:600 16px inherit;font-family:inherit;cursor:pointer;grid-column:1/3}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-width:0;width:100%}
 .sec{margin:20px 0 8px;font-size:15px;color:var(--mute);font-weight:600}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:6px}
 .prog i{display:block;height:100%;background:var(--ok);transition:width .3s}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-li{display:flex;align-items:center;gap:12px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+li{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px}
+.rw{display:flex;align-items:center;gap:12px}
 li.done{background:var(--ok-bg);border-color:transparent}
 li.done .t{text-decoration:line-through;color:var(--mute)}
+li.off .t{color:var(--mute)}
 .chk{width:28px;height:28px;flex:none;border-radius:8px;border:2px solid var(--mute);background:none;color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;padding:0}
 li.done .chk{background:var(--ok);border-color:var(--ok)}
 .t{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -42,6 +43,12 @@ li.done .chk{background:var(--ok);border-color:var(--ok)}
 .ico{border:0;background:none;color:var(--mute);font-size:14px;cursor:pointer;padding:6px 8px;border-radius:8px}
 .late .ico.mv{color:var(--warn);font-weight:600}
 .empty{color:var(--mute);padding:14px 4px}
+.pan{margin-top:10px;padding-top:10px;border-top:1.5px solid var(--line);display:grid;gap:8px}
+.seg,.chips{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.chips button{border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:9px;padding:7px 11px;font:500 14px inherit;font-family:inherit;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ic{font:800 18px "Bricolage Grotesque",sans-serif}.ic.ok{color:var(--ok)}.ic.warn{color:var(--warn)}.ic.bad{color:var(--bad)}
+li.today{border-color:var(--ink)}
 .score{background:var(--ink);color:var(--bg);border-radius:18px;padding:20px;margin-bottom:14px}
 .big{font-size:72px;font-weight:800;line-height:1}
 .score p{margin:6px 0 0;opacity:.85}
@@ -50,20 +57,22 @@ li.done .chk{background:var(--ok);border-color:var(--ok)}
 .bar i{display:block;width:100%;border-radius:6px;background:var(--warn);min-height:4px}
 .bar.g i{background:var(--ok)}.bar.n i{background:rgba(255,255,255,.25)}
 .bar span{font-size:12px;opacity:.8}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px}
 .stat{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:12px}
 .stat b{display:block;font:800 26px "Bricolage Grotesque",sans-serif}
 .stat small{color:var(--mute);font-size:13px}
-.insight{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.insight{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:8px}
 .how{color:var(--mute);font-size:13px;margin-top:14px}
-.grow{display:flex;gap:8px;margin-bottom:14px}.grow input{flex:1}
-.grow button{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:0 16px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+.grow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.grow .f{grid-column:1/3}
+.bd{display:flex;gap:8px;margin-top:8px}.bd button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+#warn{background:var(--bad);color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Constância</h1><span class="date" id="date"></span></header>
+<div id="warn" hidden></div>
 <div class="tabs" role="tablist">
 <button role="tab" id="tabH" aria-selected="true">Hoje</button>
 <button role="tab" id="tabS" aria-selected="false">Semana</button>
@@ -72,120 +81,193 @@ li.done .chk{background:var(--ok);border-color:var(--ok)}
 </div>
 <section id="viewH">
 <div class="add">
-<input id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
-<select id="kind" aria-label="Tipo"><option value="habit">Hábito diário</option><option value="once">Tarefa de hoje</option></select>
+<input class="f" id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
+<select id="kind" aria-label="Tipo"><option value="habit">Hábito</option><option value="task">Tarefa de hoje</option></select>
 <select id="pri" aria-label="Prioridade"><option value="0">Normal</option><option value="1">Importante</option><option value="2">Urgente</option></select>
-<button id="addBtn">Adicionar</button>
+<select id="sec" aria-label="Setor"></select>
+<input id="min" type="number" min="0" max="600" value="15" aria-label="Minutos estimados">
+<button class="go" id="addBtn">Adicionar</button>
 </div>
 <div class="prog"><i id="prog" style="width:0"></i></div>
 <div class="tag" id="progTxt"></div>
 <div id="lists"></div>
 </section>
-<section id="viewG" hidden></section>
+<section id="viewW" hidden></section>
+<section id="viewO" hidden></section>
 <section id="viewM" hidden></section>
 </main>
 <script>
 (function(){
-var KEY='constancia-v1',S={tasks:[],moves:[],goals:[]};
-try{var r=localStorage.getItem(KEY);if(r)S=JSON.parse(r);if(!S.moves)S.moves=[];if(!S.goals)S.goals=[]}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-function ds(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
-function add(s,n){var p=s.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]+n);return ds(d)}
-function wd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]).getDay()}
+var K='constancia-v2',K1='constancia-v1',S;
+var SEC=['Infraestrutura','Patrimônio e renda','Balanço','Metas','Serviços de imagem','Saúde e sustentabilidade'];
 var DN=['dom','seg','ter','qua','qui','sex','sáb'],DF=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-var T=ds(new Date());
-function planned(d){return S.tasks.filter(function(x){return x.kind==='habit'?x.start<=d:x.date===d})}
-function isDone(x,d){return x.kind==='habit'?!!(x.done&&x.done[d]):x.doneOn===d}
-function stat(d){var p=planned(d),n=p.filter(function(x){return isDone(x,d)}).length;return{p:p.length,n:n,r:p.length?n/p.length:null}}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-document.getElementById('date').textContent=DF[wd(T)]+', '+T.split('-').reverse().slice(0,2).join('/');
-function li(x,late){
-var d=isDone(x,T),c='p'+x.pri+(d?' done':'')+(late?' late':'');
-return '<li class="'+c+'"><button class="chk" data-a="tg" data-id="'+x.id+'" aria-label="Concluir">'+(d?'✓':'')+'</button><div class="t">'+esc(x.title)+'<div class="tag">'+(x.kind==='habit'?'hábito':late?'atrasada desde '+x.date.split('-').reverse().slice(0,2).join('/'):'tarefa')+'</div></div>'+(late?'<button class="ico mv" data-a="mv" data-id="'+x.id+'">Mover pra hoje</button>':'')+'<button class="ico" data-a="rm" data-id="'+x.id+'" aria-label="Apagar">Apagar</button></li>'}
-function sec(title,arr,late){return arr.length?'<h2 class="sec">'+title+'</h2><ul>'+arr.map(function(x){return li(x,late)}).join('')+'</ul>':''}
-function sortP(a,b){return b.pri-a.pri}
-function renderH(){
-var hb=S.tasks.filter(function(x){return x.kind==='habit'&&x.start<=T}).sort(sortP);
-var on=S.tasks.filter(function(x){return x.kind==='once'&&x.date===T}).sort(sortP);
-var lt=S.tasks.filter(function(x){return x.kind==='once'&&x.date<T&&!x.doneOn}).sort(sortP);
-var st=stat(T);
-document.getElementById('prog').style.width=(st.p?st.n/st.p*100:0)+'%';
-document.getElementById('progTxt').textContent=st.p?st.n+' de '+st.p+' concluídas hoje':'';
-var h=sec('Atrasadas',lt,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos diários',hb,false);
-document.getElementById('lists').innerHTML=h||'<p class="empty">Nada por aqui. Adicione seu primeiro hábito ou tarefa acima.</p>'}
-function streak(){
-var first=S.tasks.reduce(function(m,x){var s=x.kind==='habit'?x.start:x.date;return !m||s<m?s:m},null);
-if(!first)return 0;var n=0,d=T,t=stat(T);if(t.p&&t.r<0.7)d=add(T,-1);
-for(var i=0;i<365&&d>=first;i++,d=add(d,-1)){var s=stat(d);if(!s.p)continue;if(s.r>=0.7)n++;else break}
-return n}
-function renderM(){
-var days=[],p=0,n=0,i;
-for(i=6;i>=0;i--){var d=add(T,-i),s=stat(d);days.push({d:d,s:s});p+=s.p;n+=s.n}
-var score=p?Math.round(n/p*100):0;
-var bars=days.map(function(x){var r=x.s.r;return '<div class="bar '+(r===null?'n':r>=0.7?'g':'')+'"><i style="height:'+(r===null?4:Math.max(4,r*100))+'%"></i><span>'+DN[wd(x.d)]+'</span></div>'}).join('');
-var mv=S.moves.filter(function(d){return d>add(T,-7)}).length;
-var agg={};for(i=0;i<28;i++){var dd=add(T,-i),q=stat(dd);if(q.p){var w=wd(dd);agg[w]=agg[w]||{p:0,n:0};agg[w].p+=q.p;agg[w].n+=q.n}}
-var best=null,br=-1;for(var k in agg){var rr=agg[k].n/agg[k].p;if(agg[k].p>=2&&rr>br){br=rr;best=k}}
-var sk=streak(),ins;
-if(!p)ins='Ainda sem dados. Marque tarefas por alguns dias e a métrica aparece aqui.';
-else if(mv>=3)ins='Você adiou '+mv+' tarefas esta semana. Tente planejar menos por dia e só o que cabe.';
-else if(score>=80)ins='Semana forte. Mantenha o ritmo sem aumentar a carga.';
-else if(score>=50)ins='Ritmo razoável. Veja em qual dia as barras caem e simplifique esse dia.';
-else ins='Semana difícil. Reduza para 2 ou 3 hábitos essenciais e conclua só eles.';
-document.getElementById('viewM').innerHTML='<div class="score"><div class="big">'+score+'%</div><p>concluído nos últimos 7 dias</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
-'<div class="stats"><div class="stat"><b>'+sk+'</b><small>dias seguidos (70% ou mais)</small></div><div class="stat"><b>'+mv+'</b><small>adiamentos em 7 dias</small></div><div class="stat"><b>'+(best!==null?DN[best]:'-')+'</b><small>dia mais forte (28 dias)</small></div></div>'+
-'<div class="insight">'+ins+'</div><p class="how">Como é calculado: concluídas ÷ planejadas por dia. Um dia conta na sequência com 70% ou mais. Tarefa movida de um dia para outro conta como adiamento.</p>'}
-function render(){renderH();renderG();renderM()}
-var TABS={tabH:'viewH',tabS:'viewG',tabO:'viewG',tabM:'viewM'},GS='week';
 var MN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-function mon(s){return add(s,-((wd(s)+6)%7))}
-var WK=mon(T),MO=T.slice(0,7);
+var LB={done:'concluída',partial:'parcial',postponed:'adiada',cancelled:'cancelada',rest:'descanso',pending:''};
+function ds(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
+function add(s,n){var p=s.split('-');return ds(new Date(+p[0],+p[1]-1,+p[2]+n))}
+function wd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]).getDay()}
 function fd(s){return s.split('-').reverse().slice(0,2).join('/')}
-function curKey(){return GS==='week'?WK:MO}
-function tab(id){
-if(id==='tabS')GS='week';if(id==='tabO')GS='month';
-['viewH','viewG','viewM'].forEach(function(v){document.getElementById(v).hidden=v!==TABS[id]});
-Object.keys(TABS).forEach(function(t){document.getElementById(t).setAttribute('aria-selected',t===id)});
-renderG()}
-Object.keys(TABS).forEach(function(t){document.getElementById(t).onclick=function(){tab(t)}});
-function gli(g,old){return '<li class="'+(g.done?'done':'')+'"><button class="chk" data-a="gtg" data-id="'+g.id+'" aria-label="Concluir">'+(g.done?'✓':'')+'</button><div class="t">'+esc(g.title)+(old?'<div class="tag">de '+(g.scope==='week'?'semana de '+fd(g.period):MN[+g.period.slice(5)-1])+'</div>':'')+'</div>'+(old?'<button class="ico mv" data-a="gmv" data-id="'+g.id+'">Trazer pra cá</button>':'')+'<button class="ico" data-a="grm" data-id="'+g.id+'" aria-label="Apagar">Apagar</button></li>'}
-function renderG(){
-var k=curKey(),sc=GS,all=S.goals.filter(function(g){return g.scope===sc});
-var cur=all.filter(function(g){return g.period===k}),old=all.filter(function(g){return g.period<k&&!g.done});
-var n=cur.filter(function(g){return g.done}).length;
-var lab=sc==='week'?'Semana de '+fd(WK)+' a '+fd(add(WK,6)):MN[+MO.slice(5)-1]+' de '+MO.slice(0,4);
-var h='<h2 class="sec" style="margin-top:0">'+lab+'</h2><div class="grow"><input id="gin" placeholder="'+(sc==='week'?'Objetivo da semana':'Objetivo do mês')+'" maxlength="120" aria-label="Novo objetivo"><button data-a="gadd">Adicionar</button></div>';
-h+='<div class="prog"><i style="width:'+(cur.length?n/cur.length*100:0)+'%"></i></div><div class="tag">'+(cur.length?n+' de '+cur.length+' objetivos concluídos':'')+'</div>';
-h+=cur.length?'<ul>'+cur.map(function(g){return gli(g,false)}).join('')+'</ul>':'<p class="empty">'+(sc==='week'?'Defina de 1 a 3 objetivos para esta semana.':'Defina os objetivos principais deste mês.')+'</p>';
-if(old.length)h+='<h2 class="sec">Não concluídos antes</h2><ul>'+old.map(function(g){return gli(g,true)}).join('')+'</ul>';
-document.getElementById('viewG').innerHTML=h}
-function addGoal(){
-var el=document.getElementById('gin'),v=el.value.trim();if(!v)return;
-S.goals.push({id:uid(),title:v,scope:GS,period:curKey(),done:false});save();render()}
-var VG=document.getElementById('viewG');
-VG.onclick=function(e){var b=e.target.closest('button');if(!b)return;
-var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
-if(a==='gadd'){addGoal();return}
-var g=S.goals.filter(function(y){return y.id===id})[0];if(!g)return;
-if(a==='gtg')g.done=!g.done;else if(a==='gmv')g.period=curKey();else if(a==='grm')S.goals=S.goals.filter(function(y){return y.id!==id});
-save();render()};
-VG.onkeydown=function(e){if(e.target.id==='gin'&&e.key==='Enter')addGoal()};
-function addTask(){
-var el=document.getElementById('title'),v=el.value.trim();if(!v)return;
-var k=document.getElementById('kind').value,pr=+document.getElementById('pri').value;
-S.tasks.push({id:uid(),title:v,kind:k,pri:pr,start:T,date:T,done:{},doneOn:null});
-el.value='';save();render()}
-document.getElementById('addBtn').onclick=addTask;
-document.getElementById('title').onkeydown=function(e){if(e.key==='Enter')addTask()};
-document.getElementById('lists').onclick=function(e){
-var b=e.target.closest('button');if(!b)return;
-var id=b.getAttribute('data-id'),a=b.getAttribute('data-a'),x=S.tasks.filter(function(y){return y.id===id})[0];if(!x)return;
-if(a==='tg'){if(x.kind==='habit'){x.done=x.done||{};if(x.done[T])delete x.done[T];else x.done[T]=1}else x.doneOn=x.doneOn===T?null:T}
-else if(a==='mv'){S.moves.push(T);x.date=T}
-else if(a==='rm'){S.tasks=S.tasks.filter(function(y){return y.id!==id})}
-save();render()};
-render();
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function pct(a,b){return b?Math.round(a/b*100):null}
+function $(i){return document.getElementById(i)}
+var T=ds(new Date()),OPEN=null,WK,MO;
+function mon(s){return add(s,-((wd(s)+6)%7))}
+function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').textContent=DF[wd(T)]+', '+fd(T)}
+function def(){return{v:2,acts:[],occ:{},goals:[],log:[],cfg:{th:70,cap:480}}}
+function warn(m){var w=$('warn');w.textContent=m;w.hidden=!m}
+function save(){try{localStorage.setItem(K,JSON.stringify(S));return true}catch(e){warn('Não foi possível salvar neste aparelho. Exporte seus dados na aba Métrica.');return false}}
+function log(m){S.log.unshift({t:Date.now(),m:m});S.log=S.log.slice(0,200)}
+function migrate(o){
+ (o.tasks||[]).forEach(function(x){
+  var a={id:x.id,title:x.title,kind:x.kind==='habit'?'habit':'task',pri:x.pri||0,sec:'',min:15,start:x.kind==='habit'?x.start:x.date,arch:null};
+  if(a.kind==='habit'){a.freq=[{from:a.start,days:[0,1,2,3,4,5,6]}];for(var d in (x.done||{}))S.occ[a.id+'|'+d]={st:'done',note:''}}
+  else{a.date=x.doneOn||x.date;if(x.doneOn)S.occ[a.id+'|'+x.doneOn]={st:'done',note:''}}
+  S.acts.push(a)});
+ (o.goals||[]).forEach(function(g){
+  if(g.scope==='week')S.goals.push({id:g.id,scope:'week',title:g.title,period:g.period,done:!!g.done});
+  else S.goals.push({id:g.id,scope:'month',title:g.title,period:g.period,target:1,actual:g.done?1:null,unit:'feito',inv:false,sec:''})});
+ log('Dados migrados da versão 1 (os adiamentos antigos não tinham vínculo e não foram trazidos)')}
+function load(){
+ try{var r=localStorage.getItem(K);if(r){var p=JSON.parse(r);if(p&&p.v===2&&Array.isArray(p.acts)&&p.occ&&Array.isArray(p.goals)){S=p;S.log=S.log||[];S.cfg=S.cfg||{th:70,cap:480};return}}}catch(e){}
+ S=def();
+ try{var o=localStorage.getItem(K1);if(o){localStorage.setItem('constancia-v1-backup',o);migrate(JSON.parse(o));save()}}catch(e){}}
+function find(id){return S.acts.filter(function(a){return a.id===id})[0]}
+function el(a,d){
+ if(a.arch&&d>=a.arch)return false;
+ if(a.kind==='habit'){if(d<a.start)return false;var f=null;a.freq.forEach(function(x){if(x.from<=d)f=x});return !!f&&f.days.indexOf(wd(d))>=0}
+ return a.date===d||!!S.occ[a.id+'|'+d]}
+function st(a,d){var o=S.occ[a.id+'|'+d];return o?o.st:'pending'}
+function day(d){var r={p:0,n:0,po:0,pa:0,min:0};
+ S.acts.forEach(function(a){if(!el(a,d))return;var s=st(a,d);if(s==='cancelled'||s==='rest')return;r.p++;r.min+=+a.min||0;if(s==='done')r.n++;else if(s==='postponed')r.po++;else if(s==='partial')r.pa++});
+ r.r=r.p?r.n/r.p:null;return r}
+function win(end,n){var w={p:0,n:0,po:0,pa:0,dd:0,cs:0,days:[]};
+ for(var i=n-1;i>=0;i--){var d=add(end,-i),x=day(d);x.d=d;w.days.push(x);w.p+=x.p;w.n+=x.n;w.po+=x.po;w.pa+=x.pa;if(x.p){w.dd++;if(x.r>=S.cfg.th/100)w.cs++}}
+ return w}
+function streak(){
+ var first=null;S.acts.forEach(function(a){if(!first||a.start<first)first=a.start});
+ if(!first)return 0;var n=0,d=T,t=day(T),th=S.cfg.th/100;if(t.p&&t.r<th)d=add(T,-1);
+ for(var i=0;i<365&&d>=first;i++,d=add(d,-1)){var s=day(d);if(!s.p)continue;if(s.r>=th)n++;else break}
+ return n}
+function setSt(id,s,note){
+ var a=find(id);if(!a)return;
+ if(a.kind==='task'&&a.date<T){var ok=a.id+'|'+a.date;if(!S.occ[ok])S.occ[ok]={st:'postponed',note:'movida para hoje'};log('Tarefa “'+a.title+'” movida de '+fd(a.date)+' para hoje');a.date=T}
+ var k=a.id+'|'+T;
+ if(a.kind==='task'&&s!=='postponed')a.date=T;
+ if(s==='pending')delete S.occ[k];
+ else{S.occ[k]={st:s,note:note||''};if(a.kind==='task'&&s==='postponed'){a.date=add(T,1);log('Tarefa “'+a.title+'” adiada para '+fd(a.date)+(note?': '+note:''))}}
+ save();render()}
+function chipDays(a){var f=null;a.freq.forEach(function(x){if(x.from<=T)f=x});return f?f.days:[0,1,2,3,4,5,6]}
+function row(a,late){
+ var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
+ var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
+ var tag=(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'');
+ var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+a.id+'" aria-label="Concluir">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+a.id+'" aria-label="Mais opções">Opções</button></div>';
+ if(OPEN===a.id){
+  var bs=[['partial','Parcial'],['postponed','Adiar'],['cancelled','Cancelar']];if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
+  h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+a.id+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
+  if(a.kind==='habit'){var cd=chipDays(a);h+='<div class="tag">Dias do hábito (vale de hoje em diante)</div><div class="chips">'+[1,2,3,4,5,6,0].map(function(n){return '<button data-a="fd" data-d="'+n+'" data-id="'+a.id+'" aria-pressed="'+(cd.indexOf(n)>=0)+'">'+DN[n]+'</button>'}).join('')+'</div>'}
+  h+='<div><button class="ico" data-a="ar" data-id="'+a.id+'">Arquivar</button></div></div>'}
+ return h+'</li>'}
+function sec(t,arr,late){return arr.length?'<h2 class="sec">'+t+'</h2><ul>'+arr.map(function(a){return row(a,late)}).join('')+'</ul>':''}
+function sp(a,b){return b.pri-a.pri}
+function renderH(){
+ var live=S.acts.filter(function(a){return !a.arch});
+ var late=live.filter(function(a){return a.kind==='task'&&a.date<T&&!S.occ[a.id+'|'+a.date]}).sort(sp);
+ var td=S.acts.filter(function(a){return el(a,T)});
+ var hb=td.filter(function(a){return a.kind==='habit'}).sort(sp),on=td.filter(function(a){return a.kind==='task'}).sort(sp);
+ var x=day(T),off=td.length-x.p;
+ $('prog').style.width=(x.p?x.n/x.p*100:0)+'%';
+ $('progTxt').textContent=x.p?x.n+' de '+x.p+' concluídas hoje'+(x.pa?' · '+x.pa+' parcial':'')+(off?' · '+off+' fora da conta':''):'';
+ $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<p class="empty">Nada por aqui. Adicione seu primeiro hábito ou tarefa acima.</p>'}
+function renderW(){
+ var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
+ for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),ic=pct(x.min,S.cfg.cap);if(ic>100)over++;tp+=x.p;tm+=x.min;
+  h+='<li class="'+(d===T?'today':'')+'"><div class="rw"><div class="t"><b>'+DN[wd(d)]+' '+fd(d)+'</b><div class="tag">'+x.n+' de '+x.p+' concluídas · '+(x.min/60).toFixed(1)+' h de '+(S.cfg.cap/60).toFixed(1)+' h</div></div><span class="ic '+(ic>100?'bad':ic>80?'warn':'ok')+'">'+(ic===null?'0':ic)+'%</span></div></li>'}
+ h+='</ul><div class="how">Capacidade = tempo planejado ÷ tempo disponível. Até 80% é margem de segurança, de 80% a 100% é exigente e acima de 100% é sobrecarga. É só um alerta, a decisão é sua.</div>';
+ if(over)h+='<div class="insight" style="margin-top:12px">'+over+' dia(s) desta semana passam da capacidade. Considere mover ou reduzir atividades.</div>';
+ var gs=S.goals.filter(function(g){return g.scope==='week'&&g.period===WK}),n=gs.filter(function(g){return g.done}).length;
+ h+='<h2 class="sec">Objetivos da semana</h2><div class="grow"><input class="f" id="win" placeholder="Objetivo da semana" maxlength="120" aria-label="Novo objetivo"><button data-a="wadd">Adicionar</button></div><div class="prog"><i style="width:'+(gs.length?n/gs.length*100:0)+'%"></i></div><div class="tag">'+(gs.length?n+' de '+gs.length+' concluídos':'')+'</div>';
+ h+=gs.length?'<ul>'+gs.map(function(g){return '<li class="'+(g.done?'done':'')+'"><div class="rw"><button class="chk" data-a="wtg" data-id="'+g.id+'" aria-label="Concluir">'+(g.done?'✓':'')+'</button><div class="t">'+esc(g.title)+'</div><button class="ico" data-a="wrm" data-id="'+g.id+'">Apagar</button></div></li>'}).join('')+'</ul>':'<p class="empty">Defina de 1 a 3 objetivos para esta semana.</p>';
+ $('viewW').innerHTML=h}
+function emv(g){if(g.actual===null||g.actual===''||g.actual===undefined)return null;var a=+g.actual,t=+g.target;if(!t)return null;return g.inv?(a>0?Math.round(t/a*100):100):Math.round(a/t*100)}
+function renderO(){
+ var gs=S.goals.filter(function(g){return g.scope==='month'&&g.period===MO}),pm=add(MO+'-01',-1).slice(0,7);
+ var pg=S.goals.filter(function(g){return g.scope==='month'&&g.period===pm}),hit=pg.filter(function(g){return emv(g)>=100}).length;
+ var h='<h2 class="sec" style="margin-top:0">'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><div class="grow"><input class="f" id="mt" placeholder="Meta do mês (ex.: Juntar para reserva)" maxlength="120" aria-label="Meta"><input id="mv" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><button data-a="madd">Adicionar meta</button></div>';
+ h+=gs.length?'<ul>'+gs.map(function(g){var e=emv(g);return '<li><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">alvo '+esc(g.target)+' '+esc(g.unit||'')+(g.inv?' (menor é melhor)':'')+(g.sec?' · '+esc(g.sec):'')+'</div></div><button class="ico" data-a="mrm" data-id="'+g.id+'">Apagar</button></div><div class="prog" style="margin:10px 0 6px"><i style="width:'+Math.min(100,e||0)+'%"></i></div><div class="rw"><input type="number" step="any" data-a="mac" data-id="'+g.id+'" value="'+(g.actual===null||g.actual===undefined?'':esc(g.actual))+'" placeholder="Realizado" aria-label="Realizado"><span class="ic">'+(e===null?'–':e+'%')+'</span></div></li>'}).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
+ h+='<div class="how">Evolução = realizado ÷ previsto. Em metas de “menor é melhor”, previsto ÷ realizado.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
+ $('viewO').innerHTML=h}
+function renderM(){
+ var w=win(T,7),pv=win(add(T,-7),7),te=pct(w.n,w.p),tp=pct(pv.n,pv.p),ir=pct(w.cs,w.dd),ta=pct(w.po,w.p),sk=streak(),i;
+ var bars=w.days.map(function(x){var r=x.r;return '<div class="bar '+(r===null?'n':r>=S.cfg.th/100?'g':'')+'"><i style="height:'+(r===null?4:Math.max(4,r*100))+'%"></i><span>'+DN[wd(x.d)]+'</span></div>'}).join('');
+ var agg={},sa={},ov=0;
+ for(i=0;i<28;i++){var dd=add(T,-i),q=day(dd);if(q.p){var k=wd(dd);agg[k]=agg[k]||{p:0,n:0};agg[k].p+=q.p;agg[k].n+=q.n}
+  S.acts.forEach(function(a){if(!el(a,dd))return;var s=st(a,dd);if(s==='cancelled'||s==='rest')return;var n=a.sec||'Sem setor';sa[n]=sa[n]||{p:0,n:0};sa[n].p++;if(s==='done')sa[n].n++})}
+ for(i=0;i<14;i++)if(pct(day(add(T,-i)).min,S.cfg.cap)>100)ov++;
+ var best=null,br=-1;for(var k2 in agg){var rr=agg[k2].n/agg[k2].p;if(agg[k2].p>=5&&rr>br){br=rr;best=k2}}
+ var ins=[];
+ if(!w.p)ins.push('Ainda sem dados. Marque tarefas por alguns dias e a métrica aparece aqui.');
+ else{
+  if(w.p<10)ins.push('Amostra pequena ('+w.p+' ocorrências em 7 dias): os percentuais ainda variam muito.');
+  if(pv.p>=10&&tp!==null&&te<=tp-15)ins.push('A execução caiu de '+tp+'% para '+te+'% em relação aos 7 dias anteriores.');
+  if(w.po>=3)ins.push('Foram '+w.po+' ocorrências adiadas em 7 dias. Planejar menos por dia pode ajudar.');
+  if(ov>=3)ins.push('O planejamento passou da capacidade em '+ov+' dos últimos 14 dias.');
+  if(ins.length===(w.p<10?1:0))ins.push(te>=80?'Ritmo forte. Mantenha sem aumentar a carga.':te>=50?'Ritmo razoável. Veja em qual dia as barras caem e simplifique esse dia.':'Semana difícil. Reduza para poucos hábitos essenciais.')}
+ var sh=Object.keys(sa).map(function(n){return '<div class="rw" style="justify-content:space-between;padding:4px 0"><span>'+esc(n)+'</span><span class="tag">'+sa[n].n+' de '+sa[n].p+' · '+pct(sa[n].n,sa[n].p)+'%</span></div>'}).join('');
+ var lg=S.log.slice(0,6).map(function(l){var d=new Date(l.t);return '<div class="tag">'+fd(ds(d))+' · '+esc(l.m)+'</div>'}).join('');
+ $('viewM').innerHTML='<div class="score"><div class="big">'+(te===null?0:te)+'%</div><p>'+w.n+' de '+w.p+' ocorrências concluídas nos últimos 7 dias'+(tp!==null?' (antes: '+tp+'%)':'')+'</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
+ '<div class="stats"><div class="stat"><b>'+sk+'</b><small>dias seguidos acima de '+S.cfg.th+'%</small></div><div class="stat"><b>'+(ir===null?'–':ir+'%')+'</b><small>regularidade: '+w.cs+' de '+w.dd+' dias</small></div><div class="stat"><b>'+w.po+'</b><small>adiadas em 7 dias'+(ta!==null?' ('+ta+'%)':'')+'</small></div><div class="stat"><b>'+(best!==null?DN[best]:'–')+'</b><small>dia mais forte (28 dias, mín. 5 itens)</small></div></div>'+
+ ins.map(function(t){return '<div class="insight">'+t+'</div>'}).join('')+
+ (sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
+ '<p class="how">Taxa = concluídas ÷ planejadas elegíveis. Cancelamentos e descansos saem da conta. Parcial não conta como concluída. Dia consistente = taxa do dia igual ou acima do limite.</p>'+
+ '<h2 class="sec">Ajustes e dados</h2><div class="grow"><input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'" aria-label="Limite de consistência (%)"><input id="cap" type="number" min="1" max="24" step="0.5" value="'+(S.cfg.cap/60)+'" aria-label="Horas disponíveis por dia"></div><div class="tag">Limite de consistência (%) e horas disponíveis por dia.</div>'+
+ '<div class="bd"><button data-a="exp">Exportar</button><button data-a="imp">Importar</button></div><input type="file" id="file" accept="application/json" hidden>'+
+ (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')}
+function render(){renderH();renderW();renderO();renderM()}
+var TABS={tabH:'viewH',tabS:'viewW',tabO:'viewO',tabM:'viewM'};
+function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;$(t).setAttribute('aria-selected',t===id)})}
+Object.keys(TABS).forEach(function(t){$(t).onclick=function(){tab(t)}});
+function addAct(){
+ var v=$('title').value.trim();if(!v)return;
+ var k=$('kind').value,a={id:uid(),title:v,kind:k,pri:+$('pri').value,sec:$('sec').value,min:Math.max(0,+$('min').value||0),start:T,arch:null};
+ if(k==='habit')a.freq=[{from:T,days:[0,1,2,3,4,5,6]}];else a.date=T;
+ S.acts.push(a);log('Criou '+(k==='habit'?'hábito':'tarefa')+' “'+v+'”');$('title').value='';save();render()}
+$('addBtn').onclick=addAct;$('title').onkeydown=function(e){if(e.key==='Enter')addAct()};
+$('sec').innerHTML='<option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('');
+$('lists').onclick=function(e){
+ var b=e.target.closest('button');if(!b)return;
+ var a=b.getAttribute('data-a'),id=b.getAttribute('data-id'),x=find(id);if(!x)return;
+ var nt=$('nt')?$('nt').value.trim():'';
+ if(a==='tg'){var late=x.kind==='task'&&x.date<T;setSt(id,(!late&&st(x,T)==='done')?'pending':'done','')}
+ else if(a==='op'){OPEN=OPEN===id?null:id;render()}
+ else if(a==='st')setSt(id,b.getAttribute('data-s'),nt);
+ else if(a==='fd'){var d=+b.getAttribute('data-d'),cd=chipDays(x).slice(),i=cd.indexOf(d);if(i>=0)cd.splice(i,1);else cd.push(d);if(!cd.length)return;
+  var last=x.freq[x.freq.length-1];if(last.from===T)last.days=cd;else x.freq.push({from:T,days:cd});log('Alterou os dias do hábito “'+x.title+'” a partir de '+fd(T));save();render()}
+ else if(a==='ar'){if(confirm('Arquivar “'+x.title+'”? O histórico continua nas métricas.')){x.arch=T;OPEN=null;log('Arquivou “'+x.title+'”');save();render()}}};
+$('viewW').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
+ if(a==='wadd'){var v=$('win').value.trim();if(!v)return;S.goals.push({id:uid(),scope:'week',title:v,period:WK,done:false})}
+ else{var g=S.goals.filter(function(y){return y.id===id})[0];if(!g)return;if(a==='wtg')g.done=!g.done;else if(a==='wrm'){if(!confirm('Apagar este objetivo?'))return;S.goals=S.goals.filter(function(y){return y.id!==id});log('Apagou objetivo “'+g.title+'”')}}
+ save();render()};
+$('viewO').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
+ if(a==='madd'){var v=$('mt').value.trim(),t=$('mv').value;if(!v||t==='')return;S.goals.push({id:uid(),scope:'month',title:v,period:MO,target:+t,actual:null,unit:$('mu').value.trim(),inv:$('mi').value==='1',sec:$('ms').value});log('Criou meta “'+v+'”')}
+ else if(a==='mrm'){var g=S.goals.filter(function(y){return y.id===id})[0];if(!g||!confirm('Apagar esta meta?'))return;S.goals=S.goals.filter(function(y){return y.id!==id});log('Apagou meta “'+g.title+'”')}
+ else return;
+ save();render()};
+$('viewO').onchange=function(e){var t=e.target;if(t.getAttribute('data-a')!=='mac')return;var g=S.goals.filter(function(y){return y.id===t.getAttribute('data-id')})[0];if(!g)return;
+ var old=g.actual;g.actual=t.value===''?null:+t.value;log('Meta “'+g.title+'”: realizado de '+(old===null?'vazio':old)+' para '+(g.actual===null?'vazio':g.actual));save();render()};
+$('viewM').onchange=function(e){var t=e.target;
+ if(t.id==='th'){S.cfg.th=Math.min(100,Math.max(10,+t.value||70));log('Limite de consistência: '+S.cfg.th+'%')}
+ else if(t.id==='cap'){S.cfg.cap=Math.round(Math.min(24,Math.max(.5,+t.value||8))*60);log('Tempo disponível por dia: '+S.cfg.cap/60+' h')}
+ else if(t.id==='file'){var f=t.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var p=JSON.parse(r.result);if(!(p&&p.v===2&&Array.isArray(p.acts)&&p.occ&&Array.isArray(p.goals)))throw 0;
+  if(!confirm('Substituir os dados atuais pelos do arquivo?'))return;try{localStorage.setItem('constancia-v2-prev',JSON.stringify(S))}catch(x){}S=p;S.log=S.log||[];S.cfg=S.cfg||{th:70,cap:480};log('Dados importados de arquivo');save();render()}catch(x){warn('Arquivo inválido. Use um arquivo exportado pelo Constância.')}};r.readAsText(f);return}
+ else return;
+ save();render()};
+$('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');
+ if(a==='imp')$('file').click();
+ else if(a==='exp'){var u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='constancia-'+T+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}};
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&ds(new Date())!==T){setT();render()}});
+setT();load();render();
 })();
 </script>
 </body>
