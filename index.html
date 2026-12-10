@@ -65,6 +65,7 @@ li.today{border-color:var(--ink)}
 .how{color:var(--mute);font-size:13px;margin-top:14px}
 .grow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.grow .f{grid-column:1/3}
 .bd{display:flex;gap:8px;margin-top:8px}.bd button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px;font:600 15px inherit;font-family:inherit;cursor:pointer}
+#warn.ok{background:var(--ok)!important}
 #warn{background:var(--bad);color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -152,12 +153,12 @@ function setStatus(S,id,s,note,today,to){
 
 /* ---------- métricas (definições em METRICS.md) ---------- */
 function day(S,d,ib){
- ib=ib||inbound(S);var r={p:0,n:0,pa:0,po:0,rt:0,ra:0,min:0};
+ ib=ib||inbound(S);var r={p:0,n:0,pa:0,po:0,rt:0,ra:0,min:0,un:0};
  S.acts.forEach(function(a){
   if(!eligible(S,a,d))return;var s=status(S,a,d);if(s==='cancelled'||s==='rest')return;
   if(!ib[a.id+'|'+d]){r.rt++;if(s==='postponed')r.ra++}
   if(s==='postponed'){r.po++;return}
-  r.p++;r.min+=a.min||0;if(s==='done')r.n++;else if(s==='partial')r.pa++});
+  r.p++;r.min+=a.min||0;if(!a.min)r.un++;if(s==='done')r.n++;else if(s==='partial')r.pa++});
  r.r=r.p?r.n/r.p:null;return r}
 function win(S,end,n){
  var ib=inbound(S),w={p:0,n:0,pa:0,po:0,rt:0,ra:0,dd:0,cs:0,days:[]};
@@ -180,32 +181,59 @@ function streak(S,today){
  if(newest)out.calendar=diff(oldest,newest)+1;return out}
 
 /* ---------- capacidade ---------- */
-function level(S,ic){return ic===null?'livre':ic<=S.cfg.margin?'margem':ic<=100?'exigente':'sobrecarga'}
+/* O nível é calculado sobre o percentual exato; só a exibição (ic) é arredondada. */
+function pctOf(m,av){return av>0?m*100/av:(m>0?Infinity:null)}
+function level(S,raw){return raw===null?'livre':raw<=S.cfg.margin?'margem':raw<=100?'exigente':'sobrecarga'}
+function rnd(raw){return raw===null||raw===Infinity?raw:Math.round(raw)}
 function capacity(S,d,ib){
- var x=day(S,d,ib),av=S.cfg.avail[wd(d)],ic=av>0?Math.round(x.min/av*100):(x.min>0?Infinity:null);
- return{planned:x.min,avail:av,ic:ic,level:level(S,ic)}}
+ var x=day(S,d,ib),av=S.cfg.avail[wd(d)],raw=pctOf(x.min,av);
+ return{planned:x.min,avail:av,ic:rnd(raw),level:level(S,raw),unsized:x.un}}
 function weekCapacity(S,mon){
- var ib=inbound(S),pl=0,av=0,over=0;
- for(var i=0;i<7;i++){var c=capacity(S,add(mon,i),ib);pl+=c.planned;av+=c.avail;if(c.level==='sobrecarga')over++}
- var ic=av>0?Math.round(pl/av*100):(pl>0?Infinity:null);
- return{planned:pl,avail:av,ic:ic,level:level(S,ic),overDays:over}}
+ var ib=inbound(S),pl=0,av=0,over=0,un=0;
+ for(var i=0;i<7;i++){var c=capacity(S,add(mon,i),ib);pl+=c.planned;av+=c.avail;un+=c.unsized;if(c.level==='sobrecarga')over++}
+ var raw=pctOf(pl,av);
+ return{planned:pl,avail:av,ic:rnd(raw),level:level(S,raw),overDays:over,unsized:un}}
 
 /* ---------- metas e medições (histórico só acrescenta) ---------- */
-function progress(g){
+function sortedMeas(S,id){
+ return S.meas.map(function(m,i){return{m:m,i:i}}).filter(function(x){return x.m.goal===id})
+  .sort(function(a,b){return a.m.at<b.m.at?-1:a.m.at>b.m.at?1:a.i-b.i}).map(function(x){return x.m})}
+/* Ordem cronológica (data, depois ordem de inserção). prev e delta são recalculados aqui. */
+function history(S,id){var prev=null;return sortedMeas(S,id).map(function(m){var o=Object.assign({},m,{prev:prev,delta:prev===null?null:m.value-prev});prev=m.value;return o})}
+/* Semântica em METRICS.md. hist = history() da meta (usado só em metas de redução com alvo 0). */
+function progress(g,hist){
  if(g.actual===null||g.actual===undefined||g.actual==='')return null;
- var a=+g.actual,t=+g.target;if(!t)return null;return g.inv?(a>0?Math.round(t/a*100):100):Math.round(a/t*100)}
-function history(S,id){return S.meas.filter(function(m){return m.goal===id})}
+ var a=+g.actual,t=+g.target;if(!isFinite(a)||!isFinite(t))return null;
+ if(!g.inv)return t>0?Math.round(a/t*100):null;
+ if(t>0)return a>0?Math.round(t/a*100):100;
+ if(t===0){if(a<=0)return 100;var b=hist&&hist.length?hist[0].value:null;return b>0&&a<b?Math.round((b-a)/b*100):0}
+ return null}
+function monthGoal(S,id){return S.goals.filter(function(x){return x.id===id&&x.scope==='month'})[0]}
 function recordMeasure(S,id,value,date,note){
- var g=S.goals.filter(function(x){return x.id===id&&x.scope==='month'})[0];
- if(!g)throw new Error('meta inexistente');
- if(value===null||value===''||!isFinite(+value))throw new Error('valor inválido');
- var h=history(S,id),m={id:uid(),goal:id,at:date,prev:h.length?h[h.length-1].value:null,value:+value,unit:g.unit||'',note:note||'',ts:Date.now()};
- S.meas.push(m);g.actual=m.value;log(S,'Meta “'+g.title+'”: '+(m.prev===null?'primeira medição ':'de '+m.prev+' para ')+m.value);return m}
+ var g=monthGoal(S,id);if(!g)throw new Error('meta inexistente');
+ if((typeof value!=='number'&&typeof value!=='string')||value===''||!isFinite(+value))throw new Error('valor inválido');
+ if(!isDate(date))throw new Error('data inválida');
+ if(S.meas.some(function(m){return m.goal===id&&m.at===date&&m.value===+value}))throw new Error('medição duplicada');
+ var h=history(S,id).filter(function(x){return x.at<=date});
+ var m={id:uid(),goal:id,at:date,prev:h.length?h[h.length-1].value:null,value:+value,unit:g.unit||'',note:note||'',ts:Date.now()};
+ S.meas.push(m);var all=sortedMeas(S,id);g.actual=all[all.length-1].value;
+ log(S,'Meta “'+g.title+'”: '+(m.prev===null?'primeira medição ':'de '+m.prev+' para ')+m.value);return m}
 function changeTarget(S,id,value,reason,date){
- var g=S.goals.filter(function(x){return x.id===id&&x.scope==='month'})[0];
- if(!g||!isFinite(+value)||+value===0)throw new Error('meta ou valor inválido');
+ var g=monthGoal(S,id);
+ if(!g||value===''||value===null||!isFinite(+value)||+value<0||(!g.inv&&+value===0))throw new Error('meta ou valor inválido');
  g.targetHist=g.targetHist||[];g.targetHist.push({at:date,prev:g.target,value:+value,reason:reason||''});
  g.target=+value;log(S,'Meta “'+g.title+'”: alvo de '+g.targetHist[g.targetHist.length-1].prev+' para '+g.target);return g}
+
+/* ---------- histórico de adiamentos ---------- */
+function postponeInfo(S,a){
+ var ev=S.events.filter(function(e){return e.act===a.id}).sort(function(x,y){return x.from<y.from?-1:x.from>y.from?1:0});
+ var last=ev.length?ev[ev.length-1].to:a.date,s=a.kind==='task'?status(S,a,last):'pending';
+ if(s==='pending'&&a.arch&&last>=a.arch)s='arquivada';
+ return{count:ev.length,successive:ev.length>1,events:ev,final:{date:last,status:s}}}
+function postponeSummary(S,since){
+ return S.acts.filter(function(a){return a.kind==='task'}).map(function(a){return{act:a,info:postponeInfo(S,a)}})
+  .filter(function(x){return x.info.count&&x.info.events[x.info.count-1].from>=since})
+  .sort(function(p,q){return p.info.events[p.info.count-1].from<q.info.events[q.info.count-1].from?1:-1}).slice(0,6)}
 
 /* ---------- migração ---------- */
 function fromV1(o){
@@ -241,36 +269,125 @@ function migrate(raw){
  var r=validate(S);return r.ok?{ok:true,state:S,warnings:w}:{ok:false,errors:r.errors}}
 
 /* ---------- validação e serialização ---------- */
+var IDRE=/^[A-Za-z0-9_-]{1,64}$/;
+function esc(s){return String(s).replace(/[&<>"'`]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]})}
+function num(n,lo,hi){return typeof n==='number'&&isFinite(n)&&n>=lo&&n<=hi}
+function str(s,max){return typeof s==='string'&&s.length<=max}
 function validate(S){
- var e=[];function bad(m){if(e.length<12)e.push(m)}
- if(!S||typeof S!=='object'||S.v!==V)return{ok:false,errors:['versão inválida']};
- ['acts','goals','events','meas','log'].forEach(function(k){if(!Array.isArray(S[k]))bad('lista ausente: '+k)});
- if(!S.occ||typeof S.occ!=='object'||Array.isArray(S.occ))bad('ocorrências ausentes');
- var c=S.cfg;if(!c||!Array.isArray(c.avail)||c.avail.length!==7||c.avail.some(function(n){return !(n>=0)}))bad('disponibilidade semanal inválida');
- else if(!(c.th>=1&&c.th<=100)||!(c.minSample>=1)||!(c.margin>=1&&c.margin<=100))bad('configuração inválida');
- if(e.length)return{ok:false,errors:e};
- var ids={},gid={};
- S.acts.forEach(function(a){
-  if(!a||typeof a.id!=='string'||ids[a.id])return bad('atividade sem id único');ids[a.id]=a;
-  if(typeof a.title!=='string'||!a.title)bad('atividade sem título');
-  if(a.kind!=='habit'&&a.kind!=='task')bad('tipo inválido');
-  if(![0,1,2].includes(a.pri))bad('prioridade inválida');
-  if(!(a.min>=0))bad('minutos inválidos');
-  if(!isDate(a.start))bad('data de início inválida');
-  if(a.kind==='habit'&&(!Array.isArray(a.freq)||!a.freq.length||a.freq.some(function(f){return !isDate(f.from)||!Array.isArray(f.days)||!f.days.length||f.days.some(function(n){return !(n>=0&&n<=6)})})))bad('frequência inválida');
-  if(a.kind==='task'&&!isDate(a.date))bad('data da tarefa inválida')});
- Object.keys(S.occ).forEach(function(k){var p=k.split('|'),o=S.occ[k];if(!ids[p[0]]||!isDate(p[1])||!o||STS.indexOf(o.st)<0)bad('ocorrência inválida: '+k)});
- S.events.forEach(function(v){if(!v||!ids[v.act]||!isDate(v.from)||!isDate(v.to)||!(v.to>v.from))bad('evento de adiamento inválido')});
- S.goals.forEach(function(g){if(!g||typeof g.id!=='string'||gid[g.id]||(g.scope!=='week'&&g.scope!=='month'))return bad('meta inválida');gid[g.id]=1});
- S.meas.forEach(function(m){if(!m||!gid[m.goal]||!isFinite(m.value)||!isDate(m.at))bad('medição inválida')});
- return{ok:!e.length,errors:e}}
+ var e=[],n=0;function bad(m){n++;if(e.length<20)e.push(m)}
+ if(!S||typeof S!=='object'||Array.isArray(S)||S.v!==V)return{ok:false,errors:['versão inválida']};
+ ['acts','goals','events','meas','log'].forEach(function(k){if(!Array.isArray(S[k]))bad('lista ausente ou inválida: '+k)});
+ if(!S.occ||typeof S.occ!=='object'||Array.isArray(S.occ))bad('ocorrências ausentes ou inválidas');
+ var c=S.cfg;
+ if(!c||typeof c!=='object'||!Array.isArray(c.avail)||c.avail.length!==7||c.avail.some(function(x){return !num(x,0,1440)}))bad('disponibilidade semanal inválida (7 valores entre 0 e 1440 minutos)');
+ if(!c||!num(c.th,1,100))bad('limite de consistência fora de 1 a 100');
+ if(!c||!num(c.minSample,1,1000))bad('amostra mínima fora de 1 a 1000');
+ if(!c||!num(c.margin,1,100))bad('margem de segurança fora de 1 a 100');
+ if(n)return{ok:false,errors:e,count:n};
+ var ids={},gid={},w;
+ S.acts.forEach(function(a,i){w='atividade '+(i+1);
+  if(!a||typeof a!=='object')return bad(w+': formato inválido');
+  if(typeof a.id!=='string'||!IDRE.test(a.id))bad(w+': id inválido');else if(ids[a.id])bad(w+': id repetido');else ids[a.id]=a;
+  if(!str(a.title,200)||!a.title.trim())bad(w+': título inválido');
+  if(a.kind!=='habit'&&a.kind!=='task')bad(w+': tipo inválido');
+  if([0,1,2].indexOf(a.pri)<0)bad(w+': prioridade inválida');
+  if(!num(a.min,0,1440))bad(w+': minutos inválidos');
+  if(a.sec!==undefined&&!str(a.sec,60))bad(w+': setor inválido');
+  if(!isDate(a.start))bad(w+': data de início inválida');
+  if(a.arch!==null&&a.arch!==undefined&&!isDate(a.arch))bad(w+': data de arquivamento inválida');
+  if(a.kind==='habit'){
+   if(!Array.isArray(a.freq)||!a.freq.length)bad(w+': frequência ausente');
+   else a.freq.forEach(function(f,j){
+    if(!f||!isDate(f.from)||(j&&!(f.from>a.freq[j-1].from)))bad(w+': datas de frequência inválidas ou fora de ordem');
+    if(!f||!Array.isArray(f.days)||!f.days.length||f.days.some(function(d,k){return !(d===0||d===1||d===2||d===3||d===4||d===5||d===6)||f.days.indexOf(d)!==k}))bad(w+': dias da frequência inválidos')})}
+  else if(a.kind==='task'&&!isDate(a.date))bad(w+': data da tarefa inválida')});
+ Object.keys(S.occ).forEach(function(k){var p=k.split('|'),o=S.occ[k];
+  if(p.length!==2||!ids[p[0]]||!isDate(p[1]))bad('ocorrência com chave inválida ou atividade inexistente: '+k.slice(0,40));
+  else if(!o||typeof o!=='object'||STS.indexOf(o.st)<0||(o.note!==undefined&&!str(o.note,300)))bad('ocorrência inválida: '+k.slice(0,40))});
+ var evid={},evk={},byAct={};
+ S.events.forEach(function(v,i){w='adiamento '+(i+1);
+  if(!v||typeof v!=='object')return bad(w+': formato inválido');
+  if(v.id!==undefined){if(typeof v.id!=='string'||!IDRE.test(v.id)||evid[v.id])bad(w+': id inválido ou repetido');else evid[v.id]=1}
+  var a=ids[v.act];if(!a)bad(w+': atividade inexistente');else if(a.kind!=='task')bad(w+': só tarefas podem ser adiadas');
+  if(!isDate(v.from)||!isDate(v.to))bad(w+': data inválida');else if(!(v.to>v.from))bad(w+': destino não é posterior à origem');
+  if(v.reason!==undefined&&!str(v.reason,300))bad(w+': motivo inválido');
+  if(!num(v.at,0,Infinity))bad(w+': carimbo de tempo inválido');
+  var k=v.act+'|'+v.from;if(evk[k])bad(w+': origem repetida');evk[k]=1;(byAct[v.act]=byAct[v.act]||[]).push(v)});
+ Object.keys(byAct).forEach(function(k){var l=byAct[k].filter(function(v){return isDate(v.from)&&isDate(v.to)}).sort(function(x,y){return x.from<y.from?-1:1});
+  for(var i=1;i<l.length;i++)if(l[i].from<l[i-1].to)bad('adiamentos sobrepostos na atividade '+k.slice(0,20))});
+ S.goals.forEach(function(g,i){w='meta '+(i+1);
+  if(!g||typeof g!=='object')return bad(w+': formato inválido');
+  if(typeof g.id!=='string'||!IDRE.test(g.id))bad(w+': id inválido');else if(gid[g.id])bad(w+': id repetido');else gid[g.id]=g;
+  if(!str(g.title,200)||!g.title.trim())bad(w+': título inválido');
+  if(g.scope==='week'){if(!isDate(g.period))bad(w+': semana inválida');if(typeof g.done!=='boolean')bad(w+': situação inválida')}
+  else if(g.scope==='month'){
+   if(typeof g.period!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(g.period))bad(w+': mês inválido');
+   if(!num(g.target,-1e12,1e12))bad(w+': alvo inválido');
+   if(g.actual!==null&&g.actual!==undefined&&!num(g.actual,-1e12,1e12))bad(w+': realizado inválido');
+   if(g.unit!==undefined&&!str(g.unit,20))bad(w+': unidade inválida');
+   if(g.inv!==undefined&&typeof g.inv!=='boolean')bad(w+': sentido inválido');
+   if(g.sec!==undefined&&!str(g.sec,60))bad(w+': setor inválido');
+   if(g.arch!==undefined&&g.arch!==null&&!isDate(g.arch))bad(w+': data de arquivamento inválida');
+   if(g.targetHist!==undefined){if(!Array.isArray(g.targetHist))bad(w+': histórico de alvo inválido');
+    else g.targetHist.forEach(function(x,j){if(!x||!isDate(x.at)||!num(x.prev,-1e12,1e12)||!num(x.value,-1e12,1e12)||(x.reason!==undefined&&!str(x.reason,300))||(j&&x.at<g.targetHist[j-1].at))bad(w+': alteração de alvo '+(j+1)+' inválida')})}}
+  else bad(w+': escopo inválido')});
+ var mid={};
+ S.meas.forEach(function(m,i){w='medição '+(i+1);
+  if(!m||typeof m!=='object')return bad(w+': formato inválido');
+  if(m.id!==undefined){if(typeof m.id!=='string'||!IDRE.test(m.id)||mid[m.id])bad(w+': id inválido ou repetido');else mid[m.id]=1}
+  if(!gid[m.goal]||gid[m.goal].scope!=='month')bad(w+': meta inexistente');
+  if(!num(m.value,-1e12,1e12))bad(w+': valor inválido');
+  if(m.prev!==null&&m.prev!==undefined&&!num(m.prev,-1e12,1e12))bad(w+': valor anterior inválido');
+  if(!isDate(m.at))bad(w+': data inválida');
+  if(m.unit!==undefined&&!str(m.unit,20))bad(w+': unidade inválida');
+  if(m.note!==undefined&&!str(m.note,300))bad(w+': observação inválida');
+  if(m.ts!==undefined&&!num(m.ts,0,Infinity))bad(w+': carimbo inválido')});
+ if(S.log.length>1000)bad('histórico de alterações excede 1000 registros');
+ S.log.forEach(function(l,i){if(!l||typeof l!=='object'||!num(l.t,0,Infinity)||!str(l.m,1000))bad('registro de histórico '+(i+1)+' inválido')});
+ if(n>e.length)e.push('… e mais '+(n-e.length)+' problema(s)');
+ return{ok:!n,errors:e,count:n}}
 function toJSON(S){return JSON.stringify(S)}
 function fromJSON(str){try{return migrate(JSON.parse(str))}catch(x){return{ok:false,errors:['JSON ilegível']}}}
 
-return{V:V,ds:ds,add:add,wd:wd,diff:diff,isDate:isDate,uid:uid,create:create,log:log,find:find,addAct:addAct,archive:archive,setDays:setDays,
+/* ---------- Store: lógica de persistência independente do navegador ----------
+   io = {get(k), put(k,v)->boolean, remove(k), keys()}. A interface fornece o localStorage; os testes, um io falso. */
+function makeStore(io){
+ var K='constancia-v3',OLD=['constancia-v2','constancia-v1'],P='constancia-bak-';
+ var st={K:K,locked:false,
+  write:function(k,v){try{return io.put(k,v)===true&&io.get(k)===v}catch(e){return false}},
+  backup:function(tag,raw){
+   if(!st.write(P+Date.now()+'-'+tag,raw))return false;
+   try{var ks=io.keys().filter(function(x){return x.indexOf(P)===0}).sort();while(ks.length>3)io.remove(ks.shift())}catch(e){}return true},
+  save:function(S){return st.locked?false:st.write(K,toJSON(S))},
+  load:function(){
+   var raw=io.get(K),res;
+   if(raw){res=fromJSON(raw);
+    if(res.ok)return{S:res.state,msg:res.warnings.length?'Avisos: '+res.warnings.join('; '):''};
+    st.locked=true;st.backup('invalido',raw);
+    return{S:create(),msg:'Os dados salvos não passaram na validação ('+res.errors.slice(0,3).join('; ')+'). Nada foi sobrescrito e uma cópia foi guardada. Importe um backup na aba Métrica.'}}
+   for(var i=0;i<OLD.length;i++){var o=io.get(OLD[i]);if(!o)continue;
+    if(!st.backup('antes-migrar-'+OLD[i],o)){st.locked=true;return{S:create(),msg:'Migração cancelada: não foi possível guardar a cópia de segurança. Nada foi alterado.'}}
+    res=fromJSON(o);
+    if(!res.ok){st.locked=true;return{S:create(),msg:'Não foi possível migrar os dados antigos ('+res.errors.slice(0,3).join('; ')+'). Nada foi alterado.'}}
+    if(!st.write(K,toJSON(res.state))){st.locked=true;return{S:res.state,msg:'Os dados antigos foram lidos, mas não foi possível gravar a nova versão. Exporte seus dados na aba Métrica.'}}
+    return{S:res.state,msg:res.warnings.length?'Migrado com avisos: '+res.warnings.join('; '):''}}
+   return{S:create(),msg:''}},
+  importText:function(text,S){
+   var r=fromJSON(text);
+   if(!r.ok)return{ok:false,error:'Arquivo inválido: '+r.errors.slice(0,3).join('; ')};
+   if(!st.backup('antes-importar',toJSON(S)))return{ok:false,error:'Importação cancelada: não foi possível guardar a cópia de segurança dos dados atuais.'};
+   var prev=io.get(K),was=st.locked;st.locked=false;
+   if(!st.write(K,toJSON(r.state))){
+    st.locked=was;if(prev!==null&&io.get(K)!==prev){try{io.put(K,prev)}catch(e){}}
+    return{ok:false,error:'Importação cancelada: falha ao gravar. Os dados anteriores foram mantidos.'}}
+   return{ok:true,state:r.state,warnings:r.warnings}}};
+ return st}
+
+return{V:V,ds:ds,add:add,wd:wd,diff:diff,isDate:isDate,uid:uid,esc:esc,create:create,log:log,find:find,addAct:addAct,archive:archive,setDays:setDays,
  eligible:eligible,status:status,postpone:postpone,setStatus:setStatus,day:day,win:win,pct:pct,rates:rates,compare:compare,streak:streak,
  capacity:capacity,weekCapacity:weekCapacity,progress:progress,history:history,recordMeasure:recordMeasure,changeTarget:changeTarget,
- migrate:migrate,validate:validate,toJSON:toJSON,fromJSON:fromJSON}
+ postponeInfo:postponeInfo,postponeSummary:postponeSummary,
+ migrate:migrate,validate:validate,toJSON:toJSON,fromJSON:fromJSON,makeStore:makeStore}
 })();
 if(typeof module!=='undefined')module.exports=Core;
 /* CORE:END */
@@ -278,37 +395,27 @@ if(typeof module!=='undefined')module.exports=Core;
 <script>
 (function(){
 var S;
-/* Armazenamento: única camada que conhece localStorage. Trocar por IndexedDB mexe só aqui. */
-var Store={K:'constancia-v3',OLD:['constancia-v2','constancia-v1'],locked:false,
+/* Armazenamento: a lógica está em Core.makeStore; aqui só o adaptador do localStorage. */
+var Store=Core.makeStore({
  get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
  put:function(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},
- backup:function(tag,raw){var p='constancia-bak-';if(!this.put(p+Date.now()+'-'+tag,raw))return false;
-  try{var ks=Object.keys(localStorage).filter(function(k){return k.indexOf(p)===0}).sort();while(ks.length>3)localStorage.removeItem(ks.shift())}catch(e){}return true},
- save:function(S){return !this.locked&&this.put(this.K,Core.toJSON(S))},
- load:function(){
-  var raw=this.get(this.K),res;
-  if(raw){res=Core.fromJSON(raw);if(res.ok)return{S:res.state};
-   this.locked=true;this.backup('invalido',raw);return{S:Core.create(),msg:'Os dados salvos não passaram na validação ('+res.errors[0]+'). Nada foi sobrescrito. Importe um backup na aba Métrica.'}}
-  for(var i=0;i<this.OLD.length;i++){var o=this.get(this.OLD[i]);if(!o)continue;
-   this.backup('antes-migrar-'+this.OLD[i],o);res=Core.fromJSON(o);
-   if(res.ok){this.put(this.K,Core.toJSON(res.state));return{S:res.state,msg:res.warnings.length?'Migrado com avisos: '+res.warnings.join('; '):''}}
-   this.locked=true;return{S:Core.create(),msg:'Não foi possível migrar os dados antigos ('+res.errors[0]+'). Nada foi alterado.'}}
-  return{S:Core.create()}}};
+ remove:function(k){try{localStorage.removeItem(k)}catch(e){}},
+ keys:function(){try{return Object.keys(localStorage)}catch(e){return[]}}});
 var SEC=['Infraestrutura','Patrimônio e renda','Balanço','Metas','Serviços de imagem','Saúde e sustentabilidade'];
 var DN=['dom','seg','ter','qua','qui','sex','sáb'],DF=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 var MN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var LB={done:'concluída',partial:'parcial',postponed:'adiada',cancelled:'cancelada',rest:'descanso',pending:''};
 var ds=Core.ds,add=Core.add,wd=Core.wd;
 function fd(s){return s.split('-').reverse().slice(0,2).join('/')}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var esc=Core.esc;
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function pct(a,b){return b?Math.round(a/b*100):null}
 function $(i){return document.getElementById(i)}
-var T=ds(new Date()),OPEN=null,WK,MO;
+var T=ds(new Date()),OPEN=null,OPENG=null,WK,MO;
 function mon(s){return add(s,-((wd(s)+6)%7))}
 function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').textContent=DF[wd(T)]+', '+fd(T)}
-function warn(m){var w=$('warn');w.textContent=m;w.hidden=!m}
-function save(){var ok=Store.save(S);if(!ok)warn('Não foi possível salvar. Exporte seus dados na aba Métrica.');return ok}
+function warn(m,good){var w=$('warn');w.textContent=m;w.hidden=!m;w.className=good?'ok':''}
+function save(){var ok=Store.save(S);if(!ok)warn(Store.locked?'Os dados salvos estão protegidos e esta alteração não foi gravada. Importe um backup na aba Métrica.':'Não foi possível salvar neste aparelho (armazenamento cheio ou indisponível). Exporte seus dados na aba Métrica.');return ok}
 function log(m){Core.log(S,m)}
 function load(){var r=Store.load();S=r.S;warn(r.msg||'')}
 function find(id){return Core.find(S,id)}
@@ -319,14 +426,15 @@ function setSt(id,s,note){Core.setStatus(S,id,s,note,T);save();render()}
 function chipDays(a){var f=null;a.freq.forEach(function(x){if(x.from<=T)f=x});return f?f.days:[0,1,2,3,4,5,6]}
 function row(a,late){
  var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
+ var pi=a.kind==='task'?Core.postponeInfo(S,a):null;
  var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
- var tag=(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'');
- var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+a.id+'" aria-label="Concluir">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+a.id+'" aria-label="Mais opções">Opções</button></div>';
+ var tag=(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
+ var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-label="Concluir">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">Opções</button></div>';
  if(OPEN===a.id){
   var bs=[['partial','Parcial']];if(a.kind==='task')bs.push(['postponed','Adiar']);bs.push(['cancelled','Cancelar']);if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
-  h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+a.id+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
-  if(a.kind==='habit'){var cd=chipDays(a);h+='<div class="tag">Dias do hábito (vale de hoje em diante)</div><div class="chips">'+[1,2,3,4,5,6,0].map(function(n){return '<button data-a="fd" data-d="'+n+'" data-id="'+a.id+'" aria-pressed="'+(cd.indexOf(n)>=0)+'">'+DN[n]+'</button>'}).join('')+'</div>'}
-  h+='<div><button class="ico" data-a="ar" data-id="'+a.id+'">Arquivar</button></div></div>'}
+  h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+esc(a.id)+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
+  if(a.kind==='habit'){var cd=chipDays(a);h+='<div class="tag">Dias do hábito (vale de hoje em diante)</div><div class="chips">'+[1,2,3,4,5,6,0].map(function(n){return '<button data-a="fd" data-d="'+n+'" data-id="'+esc(a.id)+'" aria-pressed="'+(cd.indexOf(n)>=0)+'">'+DN[n]+'</button>'}).join('')+'</div>'}
+  h+='<div><button class="ico" data-a="ar" data-id="'+esc(a.id)+'">Arquivar</button></div></div>'}
  return h+'</li>'}
 function sec(t,arr,late){return arr.length?'<h2 class="sec">'+t+'</h2><ul>'+arr.map(function(a){return row(a,late)}).join('')+'</ul>':''}
 function sp(a,b){return b.pri-a.pri}
@@ -342,19 +450,24 @@ function renderH(){
 function renderW(){
  var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
  for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),cp=Core.capacity(S,d),ic=cp.ic;if(cp.level==='sobrecarga')over++;
-  h+='<li class="'+(d===T?'today':'')+'"><div class="rw"><div class="t"><b>'+DN[wd(d)]+' '+fd(d)+'</b><div class="tag">'+x.n+' de '+x.p+' concluídas · '+(cp.planned/60).toFixed(1)+' h de '+(cp.avail/60).toFixed(1)+' h</div></div><span class="ic '+(cp.level==='sobrecarga'?'bad':cp.level==='exigente'?'warn':'ok')+'">'+(ic===null?'0':ic===Infinity?'∞':ic)+'%</span></div></li>'}
- var wk=Core.weekCapacity(S,WK);h+='</ul><div class="tag" style="margin-top:8px">Semana: '+(wk.planned/60).toFixed(1)+' h planejadas de '+(wk.avail/60).toFixed(1)+' h disponíveis ('+(wk.ic===null?'0%':wk.ic===Infinity?'sem capacidade':wk.ic+'%')+')</div><div class="how">Capacidade = tempo planejado ÷ tempo disponível. Até '+S.cfg.margin+'% é margem de segurança, de '+S.cfg.margin+'% a 100% é exigente e acima de 100% é sobrecarga. É só um alerta, a decisão é sua.</div>';
+  h+='<li class="'+(d===T?'today':'')+'"><div class="rw"><div class="t"><b>'+DN[wd(d)]+' '+fd(d)+'</b><div class="tag">'+x.n+' de '+x.p+' concluídas · '+(cp.planned/60).toFixed(1)+' h de '+(cp.avail/60).toFixed(1)+' h</div></div><span class="ic '+(cp.level==='sobrecarga'?'bad':cp.level==='exigente'?'warn':'ok')+'">'+(ic===null?'—':(ic===Infinity?'∞':ic)+'%')+'</span></div></li>'}
+ var wk=Core.weekCapacity(S,WK);h+='</ul><div class="tag" style="margin-top:8px">Semana: '+(wk.planned/60).toFixed(1)+' h planejadas de '+(wk.avail/60).toFixed(1)+' h disponíveis ('+(wk.ic===null?'—':wk.ic===Infinity?'sem capacidade':wk.ic+'%')+')'+(wk.unsized?' · '+wk.unsized+' ocorrência(s) sem duração estimada':'')+'</div><div class="how">Capacidade = tempo planejado ÷ tempo disponível. Até '+S.cfg.margin+'% é margem de segurança, de '+S.cfg.margin+'% a 100% é exigente e acima de 100% é sobrecarga. É só um alerta, a decisão é sua.</div>';
  if(over)h+='<div class="insight" style="margin-top:12px">'+over+' dia(s) desta semana passam da capacidade. Considere mover ou reduzir atividades.</div>';
  var gs=S.goals.filter(function(g){return g.scope==='week'&&g.period===WK}),n=gs.filter(function(g){return g.done}).length;
  h+='<h2 class="sec">Objetivos da semana</h2><div class="grow"><input class="f" id="win" placeholder="Objetivo da semana" maxlength="120" aria-label="Novo objetivo"><button data-a="wadd">Adicionar</button></div><div class="prog"><i style="width:'+(gs.length?n/gs.length*100:0)+'%"></i></div><div class="tag">'+(gs.length?n+' de '+gs.length+' concluídos':'')+'</div>';
- h+=gs.length?'<ul>'+gs.map(function(g){return '<li class="'+(g.done?'done':'')+'"><div class="rw"><button class="chk" data-a="wtg" data-id="'+g.id+'" aria-label="Concluir">'+(g.done?'✓':'')+'</button><div class="t">'+esc(g.title)+'</div><button class="ico" data-a="wrm" data-id="'+g.id+'">Apagar</button></div></li>'}).join('')+'</ul>':'<p class="empty">Defina de 1 a 3 objetivos para esta semana.</p>';
+ h+=gs.length?'<ul>'+gs.map(function(g){return '<li class="'+(g.done?'done':'')+'"><div class="rw"><button class="chk" data-a="wtg" data-id="'+esc(g.id)+'" aria-label="Concluir">'+(g.done?'✓':'')+'</button><div class="t">'+esc(g.title)+'</div><button class="ico" data-a="wrm" data-id="'+esc(g.id)+'">Apagar</button></div></li>'}).join('')+'</ul>':'<p class="empty">Defina de 1 a 3 objetivos para esta semana.</p>';
  $('viewW').innerHTML=h}
-function emv(g){return Core.progress(g)}
+function emv(g){return Core.progress(g,Core.history(S,g.id))}
+function histHtml(g){
+ var h=Core.history(S,g.id),th=g.targetHist||[],o='<div class="pan">';
+ o+=h.length?h.map(function(m){return '<div class="tag">'+fd(m.at)+' · '+esc(m.value)+' '+esc(g.unit||'')+(m.delta===null?'':' ('+(m.delta>0?'+':'')+Math.round(m.delta*100)/100+')')+(m.note?' · '+esc(m.note):'')+'</div>'}).join(''):'<div class="tag">Nenhuma medição ainda.</div>';
+ if(th.length)o+='<div class="tag" style="margin-top:6px">Alterações de alvo</div>'+th.map(function(x){return '<div class="tag">'+fd(x.at)+' · '+esc(x.prev)+' → '+esc(x.value)+(x.reason?' · '+esc(x.reason):'')+'</div>'}).join('');
+ return o+'</div>'}
 function renderO(){
  var gs=S.goals.filter(function(g){return g.scope==='month'&&g.period===MO&&!g.arch}),pm=add(MO+'-01',-1).slice(0,7);
  var pg=S.goals.filter(function(g){return g.scope==='month'&&g.period===pm&&!g.arch}),hit=pg.filter(function(g){return emv(g)>=100}).length;
  var h='<h2 class="sec" style="margin-top:0">'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><div class="grow"><input class="f" id="mt" placeholder="Meta do mês (ex.: Juntar para reserva)" maxlength="120" aria-label="Meta"><input id="mv" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><button data-a="madd">Adicionar meta</button></div>';
- h+=gs.length?'<ul>'+gs.map(function(g){var e=emv(g);return '<li><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">alvo '+esc(g.target)+' '+esc(g.unit||'')+(g.inv?' (menor é melhor)':'')+(g.sec?' · '+esc(g.sec):'')+'</div></div><button class="ico" data-a="mrm" data-id="'+g.id+'">Arquivar</button></div><div class="prog" style="margin:10px 0 6px"><i style="width:'+Math.min(100,e||0)+'%"></i></div><div class="rw"><input type="number" step="any" data-a="mac" data-id="'+g.id+'" value="'+(g.actual===null||g.actual===undefined?'':esc(g.actual))+'" placeholder="Realizado" aria-label="Realizado"><span class="ic">'+(e===null?'–':e+'%')+'</span></div></li>'}).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
+ h+=gs.length?'<ul>'+gs.map(function(g){var e=emv(g);return '<li><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">alvo '+esc(g.target)+' '+esc(g.unit||'')+(g.inv?' (menor é melhor)':'')+(g.sec?' · '+esc(g.sec):'')+'</div></div><button class="ico" data-a="mh" data-id="'+esc(g.id)+'">Histórico</button><button class="ico" data-a="mrm" data-id="'+esc(g.id)+'">Arquivar</button></div><div class="prog" style="margin:10px 0 6px"><i style="width:'+Math.min(100,e||0)+'%"></i></div><div class="rw"><input type="number" step="any" data-a="mac" data-id="'+esc(g.id)+'" value="'+(g.actual===null||g.actual===undefined?'':esc(g.actual))+'" placeholder="Realizado" aria-label="Realizado"><span class="ic">'+(e===null?'–':e+'%')+'</span></div>'+(OPENG===g.id?histHtml(g):'')+'</li>'}).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
  h+='<div class="how">Evolução = realizado ÷ previsto. Em metas de “menor é melhor”, previsto ÷ realizado.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
  $('viewO').innerHTML=h}
 function renderM(){
@@ -376,13 +489,16 @@ function renderM(){
  var sh=Object.keys(sa).map(function(n){return '<div class="rw" style="justify-content:space-between;padding:4px 0"><span>'+esc(n)+'</span><span class="tag">'+sa[n].n+' de '+sa[n].p+' · '+pct(sa[n].n,sa[n].p)+'%</span></div>'}).join('');
  var lg=S.log.slice(0,6).map(function(l){return '<div class="tag">'+fd(ds(new Date(l.t)))+' · '+esc(l.m)+'</div>'}).join('');
  var av=[1,2,3,4,5,6,0].map(function(n){return '<label class="tag">'+DN[n]+' (h)<input id="av'+n+'" type="number" min="0" max="24" step="0.5" value="'+(S.cfg.avail[n]/60)+'" aria-label="Horas disponíveis: '+DF[n]+'"></label>'}).join('');
- $('viewM').innerHTML='<div class="score"><div class="big">'+(te.v===null?0:te.v)+'%</div><p>'+te.a+' de '+te.b+' ocorrências concluídas nos últimos 7 dias'+(rp.te.v!==null?' (antes: '+rp.te.v+'%)':'')+(te.low&&te.b?' · amostra pequena':'')+'</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
- '<div class="stats"><div class="stat"><b>'+sk.planned+'</b><small>dias planejados seguidos acima de '+S.cfg.th+'% ('+sk.calendar+' dias corridos)</small></div><div class="stat"><b>'+(rc.ir.v===null?'–':rc.ir.v+'%')+'</b><small>regularidade: '+rc.ir.a+' de '+rc.ir.b+' dias'+(rc.ir.low&&rc.ir.b?' · amostra pequena':'')+'</small></div><div class="stat"><b>'+w.ra+'</b><small>compromissos adiados de '+w.rt+' em 7 dias'+(rc.ta.v!==null?' ('+rc.ta.v+'%)':'')+'</small></div><div class="stat"><b>'+(best!==null?DN[best]:'–')+'</b><small>dia mais forte (28 dias, mín. 5 itens)</small></div></div>'+
+ var pl=Core.postponeSummary(S,add(T,-27)).map(function(x){var f=x.info,NM={done:'concluída',cancelled:'cancelada',partial:'parcial',pending:'pendente',rest:'descanso',postponed:'adiada',arquivada:'arquivada'};
+  return '<div class="tag" style="padding:3px 0">'+esc(x.act.title)+' · '+f.count+(f.count>1?' adiamentos sucessivos: ':' adiamento: ')+f.events.map(function(e){return fd(e.from)+'→'+fd(e.to)}).join(', ')+' · situação: '+(NM[f.final.status]||'')+'</div>'}).join('');
+ $('viewM').innerHTML='<div class="score"><div class="big">'+(te.v===null?'—':te.v+'%')+'</div><p>'+(te.b?te.a+' de '+te.b+' ocorrências concluídas nos últimos 7 dias':'Sem ocorrências planejadas nos últimos 7 dias')+(rp.te.v!==null?' (antes: '+rp.te.v+'%)':'')+(te.low&&te.b?' · amostra pequena':'')+'</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
+ '<div class="stats"><div class="stat"><b>'+sk.planned+'</b><small>dias planejados seguidos acima de '+S.cfg.th+'% ('+sk.calendar+' dias corridos)</small></div><div class="stat"><b>'+(rc.ir.v===null?'—':rc.ir.v+'%')+'</b><small>regularidade: '+rc.ir.a+' de '+rc.ir.b+' dias'+(rc.ir.low&&rc.ir.b?' · amostra pequena':'')+'</small></div><div class="stat"><b>'+w.ra+'</b><small>compromissos adiados de '+w.rt+' em 7 dias'+(rc.ta.v!==null?' ('+rc.ta.v+'%)':' · sem dados')+'</small></div><div class="stat"><b>'+(best!==null?DN[best]:'–')+'</b><small>dia mais forte (28 dias, mín. 5 itens)</small></div></div>'+
  ins.map(function(t){return '<div class="insight">'+t+'</div>'}).join('')+
  (sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
+ (pl?'<h2 class="sec">Adiamentos (28 dias)</h2><div class="insight">'+pl+'</div>':'')+
  '<p class="how">Taxa = concluídas ÷ planejadas elegíveis. Cancelamentos, descansos e ocorrências adiadas saem da conta; o adiamento conta uma vez por compromisso. Parcial não conta como concluída. Dia consistente = taxa do dia igual ou acima do limite. Definições completas em METRICS.md.</p>'+
  '<h2 class="sec">Ajustes e dados</h2><div class="grow"><input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'" aria-label="Limite de consistência (%)"><input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'" aria-label="Margem de segurança (%)"></div><div class="tag">Limite de consistência (%) e margem de segurança da capacidade (%).</div>'+
- '<h2 class="sec">Horas disponíveis por dia</h2><div class="grow" style="grid-template-columns:repeat(4,1fr)">'+av+'</div>'+
+ '<h2 class="sec">Horas disponíveis por dia</h2><div class="tag" style="margin-bottom:8px">Tempo que você realmente pode dedicar às atividades planejadas. Não é o tempo livre total e não precisa ser preenchido.</div><div class="grow" style="grid-template-columns:repeat(4,1fr)">'+av+'</div>'+
  '<div class="bd"><button data-a="exp">Exportar</button><button data-a="imp">Importar</button></div><input type="file" id="file" accept="application/json" hidden>'+
  (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')}
 function render(){renderH();renderW();renderO();renderM()}
@@ -408,20 +524,23 @@ $('viewW').onclick=function(e){var b=e.target.closest('button');if(!b)return;var
  else{var g=S.goals.filter(function(y){return y.id===id})[0];if(!g)return;if(a==='wtg')g.done=!g.done;else if(a==='wrm'){if(!confirm('Apagar este objetivo?'))return;S.goals=S.goals.filter(function(y){return y.id!==id});log('Apagou objetivo “'+g.title+'”')}}
  save();render()};
 $('viewO').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
- if(a==='madd'){var v=$('mt').value.trim(),t=$('mv').value;if(!v||t==='')return;S.goals.push({id:uid(),scope:'month',title:v,period:MO,target:+t,actual:null,unit:$('mu').value.trim(),inv:$('mi').value==='1',sec:$('ms').value});log('Criou meta “'+v+'”')}
+ if(a==='madd'){var v=$('mt').value.trim(),t=$('mv').value;if(!v||t==='')return;if($('mi').value!=='1'&&+t<=0){warn('Para “maior é melhor”, o alvo precisa ser maior que zero.');return}if(+t<0){warn('O alvo não pode ser negativo.');return}S.goals.push({id:uid(),scope:'month',title:v,period:MO,target:+t,actual:null,unit:$('mu').value.trim(),inv:$('mi').value==='1',sec:$('ms').value});log('Criou meta “'+v+'”')}
  else if(a==='mrm'){var g=S.goals.filter(function(y){return y.id===id})[0];if(!g||!confirm('Arquivar esta meta? As medições continuam no histórico.'))return;g.arch=T;log('Arquivou meta “'+g.title+'”')}
+ else if(a==='mh'){OPENG=OPENG===id?null:id;render();return}
  else return;
  save();render()};
 $('viewO').onchange=function(e){var t=e.target;if(t.getAttribute('data-a')!=='mac')return;var g=S.goals.filter(function(y){return y.id===t.getAttribute('data-id')})[0];if(!g)return;
- if(t.value===''||+t.value===+g.actual)return;try{Core.recordMeasure(S,g.id,t.value,T,'')}catch(x){warn('Valor inválido.');return}save();render()};
+ if(t.value===''||+t.value===+g.actual)return;try{Core.recordMeasure(S,g.id,t.value,T,'')}catch(x){warn(x.message==='medição duplicada'?'Essa medição já foi registrada.':'Valor inválido.');return}save();render()};
 $('viewM').onchange=function(e){var t=e.target;
  if(t.id==='th'){S.cfg.th=Math.min(100,Math.max(10,+t.value||70));log('Limite de consistência: '+S.cfg.th+'%')}
  else if(t.id==='mg'){S.cfg.margin=Math.min(100,Math.max(1,+t.value||80));log('Margem de segurança: '+S.cfg.margin+'%')}
  else if(/^av[0-6]$/.test(t.id)){var n=+t.id[2];S.cfg.avail[n]=Math.round(Math.min(24,Math.max(0,+t.value||0))*60);log('Disponibilidade de '+DF[n]+': '+S.cfg.avail[n]/60+' h')}
- else if(t.id==='file'){var f=t.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var res=Core.fromJSON(r.result);
-  if(!res.ok){warn('Arquivo inválido: '+res.errors.slice(0,3).join('; '));return}
+ else if(t.id==='file'){var f=t.files[0];if(!f)return;var r=new FileReader();r.onerror=function(){warn('Não foi possível ler o arquivo.')};
+  r.onload=function(){var chk=Core.fromJSON(r.result);
+  if(!chk.ok){warn('Arquivo inválido: '+chk.errors.slice(0,3).join('; '));return}
   if(!confirm('Substituir os dados atuais pelos do arquivo? Uma cópia dos dados atuais será guardada antes.'))return;
-  Store.backup('antes-importar',Core.toJSON(S));Store.locked=false;S=res.state;Core.log(S,'Dados importados de arquivo');save();render();warn(res.warnings.length?'Importado com avisos: '+res.warnings.join('; '):'')};r.readAsText(f);t.value='';return}
+  var res=Store.importText(r.result,S);if(!res.ok){warn(res.error);return}
+  S=res.state;Core.log(S,'Dados importados de arquivo');save();render();warn('Importação concluída.'+(res.warnings.length?' Avisos: '+res.warnings.join('; '):''),true)};r.readAsText(f);t.value='';return}
  else return;
  save();render()};
 $('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');

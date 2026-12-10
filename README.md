@@ -6,7 +6,7 @@ App de hábitos, tarefas, metas e métricas pessoais. Página estática, sem bui
 
 - `index.html`: o app inteiro. Dentro dele, três camadas separadas:
   1. `Core` (bloco `CORE:BEGIN/END`): modelo, migração, validação, métricas, capacidade e metas. Sem acesso a tela nem a armazenamento.
-  2. `Store`: leitura, gravação e backup no `localStorage`.
+  2. `Store`: lógica em `Core.makeStore` (carga, gravação conferida, backup, importação) e um pequeno adaptador do `localStorage` na interface.
   3. Interface: funções `render*` e tratadores de clique.
 - `test.js`: testes automatizados do `Core`. Rodam com `node test.js`.
 - `METRICS.md`: fórmulas e regras de cálculo.

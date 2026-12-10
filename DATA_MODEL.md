@@ -21,7 +21,7 @@ S = { v:3, acts[], occ{}, events[], goals[], meas[], log[], cfg{} }
 
 ## Invariantes (verificados em `Core.validate`)
 
-Ids únicos; datas válidas; toda ocorrência, evento e medição aponta para atividade ou meta existente; `avail` tem 7 valores ≥ 0; frequências não vazias.
+`Core.validate` confere todas as estruturas: ids no formato `[A-Za-z0-9_-]{1,64}` e únicos; tipos e tamanhos de texto; datas reais; números finitos em faixas aceitas (minutos 0–1440, percentuais 1–100); referências existentes; eventos só de tarefas, com destino posterior e sem sobreposição; `targetHist` em ordem; medições ligadas a metas do mês; `log` com `t` e `m`; configuração completa. Erros são listados com a posição do registro. Nada inválido é descartado: o app recusa o arquivo ou bloqueia a gravação e mantém uma cópia.
 
 ## Migração
 
@@ -31,4 +31,8 @@ Da v1: adiamentos antigos não tinham vínculo e não são trazidos. Da v2: even
 
 ## Pronto para pastas
 
-O bloco `/* CORE:BEGIN */ … /* CORE:END */` pode virar `js/core.js` sem edição (exporta com `module.exports` quando existe). `Store` (acesso ao `localStorage`) é a única camada que muda ao trocar por IndexedDB.
+O bloco `/* CORE:BEGIN */ … /* CORE:END */` pode virar `js/core.js` sem edição (exporta com `module.exports` quando existe). A lógica de persistência está em `Core.makeStore(io)`, com adaptador injetado (no app, o `localStorage`; nos testes, um armazenamento falso). Trocar por IndexedDB muda só o adaptador.
+
+## Importação e backup
+
+O arquivo é validado, o backup dos dados atuais é gravado e conferido por leitura de volta, e só então o novo estado é gravado e conferido. Se qualquer etapa falhar, a importação é cancelada e os dados anteriores ficam. Salvamentos também são conferidos; a falha aparece na tela.

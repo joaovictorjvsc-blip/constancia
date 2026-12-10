@@ -1,43 +1,71 @@
-# Métricas do Constância (versão 3)
+# Métricas do Constância (Entrega 1.1)
 
-Todas as fórmulas estão implementadas em `Core` (bloco `CORE` do `index.html`) e cobertas por `test.js`.
+Este documento descreve o comportamento **real** do código (`Core`, no bloco `CORE` do `index.html`). Cada regra tem teste em `test.js`.
 
-## Conceitos
+## 1. Conceitos
 
-- **Ocorrência**: uma atividade prevista para uma data. Chave única `atividade|data`.
-- **Elegível**: ocorrência prevista para a data (hábito dentro da frequência vigente e do período ativo; tarefa na sua data ou com registro na data).
+- **Ocorrência**: atividade prevista para uma data. Chave única `atividade|data`.
+- **Elegível**: hábito dentro da frequência vigente e do período ativo; tarefa na sua data ou com registro na data.
 - **Estados**: `pending`, `done`, `partial`, `postponed`, `cancelled`, `rest`.
-- **Compromisso**: uma tarefa e todas as suas reprogramações. A ocorrência original é a *raiz* (nenhum adiamento aponta para ela).
+- **Compromisso**: uma tarefa e todas as suas reprogramações. **Raiz** = ocorrência que não é destino de nenhum adiamento.
 
-## Quem entra na conta
+## 2. Quem entra na conta (execução e regularidade)
 
-| Estado | Denominador (planejadas) | Numerador (concluídas) |
+| Estado | Denominador | Numerador |
 |---|---|---|
 | pending | sim | não |
 | done | sim | sim |
-| partial | sim | não (exibida à parte) |
-| postponed | não (reprogramada) | não |
+| partial | sim | não (mostrada à parte) |
+| postponed | não | não |
 | cancelled | não | não |
 | rest | não | não |
 
-Só tarefas podem ser adiadas. Um adiamento move o compromisso para a data nova, onde ele conta normalmente. Assim, um compromisso adiado 4 vezes entra uma vez no denominador, na sua data final.
+## 3. Dados ausentes
 
-## Fórmulas (janela de N dias)
+Todo percentual vem como `{v, a, b, low}`. Se o denominador `b` é 0, `v` é `null` e a tela mostra "—" (ou "Sem ocorrências planejadas"). Zero concluídas de b > 0 mostra 0%. Nunca se converte ausência em 0%.
 
-- **Taxa de execução** TE = concluídas ÷ planejadas × 100.
-- **Regularidade** IR = dias consistentes ÷ dias planejados × 100. Dia planejado = dia com ao menos 1 ocorrência no denominador. Dia consistente = concluídas × 100 ≥ planejadas × limite (padrão 70).
-- **Taxa de adiamento** TA = raízes adiadas ÷ raízes × 100. Raízes = ocorrências que não são destino de adiamento, excluídos cancelamentos e descansos. Cada compromisso conta uma vez, não importa quantas vezes foi reprogramado.
-- **Sequência**: dias planejados consecutivos consistentes, terminando hoje. Dias sem planejamento não quebram nem somam. Se hoje já tem itens e ainda está abaixo do limite, a contagem começa em ontem. A resposta traz dois números: `planned` (dias planejados) e `calendar` (dias corridos entre o mais antigo e o mais recente da sequência).
-- **Comparação**: janela atual contra a janela anterior de mesmo tamanho. A diferença em pontos só existe se as duas amostras forem suficientes.
-- **Evolução de meta** EM = realizado ÷ alvo × 100. Se "menor é melhor": alvo ÷ realizado × 100 (realizado 0 vale 100).
-- **Capacidade** IC = minutos planejados ÷ minutos disponíveis do dia da semana × 100. Planejado = minutos das ocorrências do denominador. Até a margem (padrão 80): `margem`; até 100: `exigente`; acima: `sobrecarga`; disponível 0 com planejado > 0: sobrecarga; nada planejado: `livre`. Semana = soma dos 7 dias.
+`low` = amostra pequena: b < 10 (execução e adiamento) ou b < 5 dias (regularidade). Mínimo configurável em `cfg.minSample`. A comparação entre períodos só existe se as duas amostras não forem pequenas.
 
-## Amostra mínima
+## 4. Fórmulas (janela de N dias)
 
-Todo percentual vem com o número absoluto (`a de b`). É marcado como amostra pequena quando b < 10 (TE e TA) ou b < 5 (IR). O limite é `cfg.minSample`. Comparações entre períodos não são calculadas com amostra pequena.
+- **Execução** = concluídas ÷ planejadas × 100.
+- **Regularidade** = dias consistentes ÷ dias planejados × 100. Dia planejado = dia com ao menos 1 ocorrência no denominador. Dia consistente = concluídas × 100 ≥ planejadas × limite (padrão 70, configurável). Dia sem compromisso, só com descanso, só com cancelamento ou só com adiamento **não** é planejado e não entra.
+- **Adiamento** = raízes adiadas ÷ raízes × 100. Raízes excluem cancelamento e descanso.
+- **Sequência**: dias planejados consecutivos e consistentes até hoje. Dias não planejados não quebram nem somam. Se hoje já tem itens abaixo do limite, a contagem começa em ontem. Retorna `planned` (dias planejados) e `calendar` (dias corridos entre o mais antigo e o mais recente da sequência). A frequência vigente em cada data é a usada (mudar a frequência não altera o passado).
+- **Comparação**: janela atual contra a anterior de mesmo tamanho; diferença em pontos.
 
-## Limitações conhecidas
+## 5. Adiamentos
 
-- Dia em que todos os itens foram adiados fica sem planejamento (neutro). A TA mostra o efeito.
-- Hábitos adiados antes da versão 3 continuam marcados como adiados, sem data de destino.
-- O índice geral (IGD) ainda não foi implementado.
+Só tarefas podem ser adiadas. Cada adiamento grava um evento `{act, from, to, reason}` e marca a ocorrência de origem como `postponed`.
+
+- **Primeiro adiamento**: a origem sai do denominador de execução e entra como raiz adiada na taxa de adiamento. O destino conta normalmente no dia de destino.
+- **Sucessivos**: origens intermediárias saem do denominador e não são raízes. O compromisso entra uma vez em execução (no destino final) e uma vez em adiamento (na data original). A quantidade de eventos aparece em `count`.
+- **Cancelamento depois do adiamento**: o destino cancelado sai do denominador; a raiz continua contada como adiada.
+- **Outra semana/mês**: igual, com `to` em qualquer data posterior.
+- **Concluir depois**: os eventos antigos permanecem; a situação final aparece no histórico.
+- **Quantidade x reincidência**: a taxa mede compromissos adiados ao menos uma vez, não quantos eventos houve. A reincidência por atividade (quantas vezes a mesma atividade foi adiada ao longo do tempo) não é calculada ainda; `count` por compromisso é o dado de base.
+
+Consequência: um compromisso pendente numa data passada conta como não concluído nesse dia até ser movido. Ao movê-lo, o dia antigo deixa de contá-lo. Não há fechamento mensal que congele o denominador histórico.
+
+## 6. Capacidade
+
+- Planejado do dia = soma dos minutos das ocorrências do denominador. Adiadas, canceladas e descansos não somam; o destino soma no seu dia. Atividade com 0 minuto soma 0 e é contada em `unsized` (aviso na tela).
+- Disponível = minutos configurados para o dia da semana (`cfg.avail`, domingo = 0). Deve ser o tempo que a pessoa realmente pode dedicar às atividades planejadas, não o tempo livre total. Não há obrigação de preenchê-lo.
+- Percentual exato = planejado ÷ disponível × 100. O **nível usa o valor exato**; o número mostrado é arredondado (ex.: 80,3% mostra 80 e é "exigente").
+- Níveis: até a margem (padrão 80): `margem`; acima da margem até 100: `exigente`; acima de 100: `sobrecarga`; nada planejado e nada disponível: `livre`; disponível 0 com planejado > 0: sobrecarga (∞).
+- Semana = soma dos 7 dias, com o mesmo critério.
+
+## 7. Metas e medições
+
+- Medições só acrescentam. O realizado da meta é o valor da medição **mais recente por data** (empate: a inserida por último). `history()` devolve em ordem cronológica e recalcula `prev` e `delta`. Mesma meta, data e valor: rejeitada como duplicada.
+- **Maior é melhor** (`inv=false`): progresso = realizado ÷ alvo × 100; exige alvo > 0 (alvo ≤ 0 em dado antigo devolve "sem progresso").
+- **Menor é melhor** (`inv=true`), alvo > 0: alvo ÷ realizado × 100; realizado ≤ 0 vale 100%.
+- **Menor é melhor com alvo 0** (ex.: quitar uma dívida): realizado ≤ 0 vale 100%. Antes disso, progresso = redução percentual desde a **primeira medição por data** (inicial − atual) ÷ inicial × 100, mínimo 0%. Sem medição: sem progresso.
+- Mudar o alvo (`changeTarget`) acrescenta `{at, prev, value, reason}` em `targetHist`. O alvo novo vale para o progresso daí em diante; medições e alvos antigos ficam. Alvo 0 só é aceito em meta de redução. Ainda não há tela para mudar alvo.
+
+## 8. Limitações conhecidas
+
+- Dia só com adiamentos fica sem planejamento (neutro); a taxa de adiamento mostra o efeito.
+- Hábitos adiados antes da versão 3 continuam como "adiados" sem destino.
+- A meta de redução com alvo 0 usa a primeira medição como base; sem ela, mostra 0% até zerar.
+- Não existe fechamento mensal, IGD, reincidência por atividade nem prazo de meta.

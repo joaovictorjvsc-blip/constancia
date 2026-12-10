@@ -230,5 +230,145 @@ t('17. arquivar preserva o histórico passado', () => {
   assert(C.validate(S).ok);
 });
 
+
+/* ---------------- Entrega 1.1 ---------------- */
+const memIO = o => { o = o || {}; const m = {}; return { m, get: k => (k in m ? m[k] : null),
+  put: (k, v) => { if (o.failPut && o.failPut(k)) return false; m[k] = v; return true },
+  remove: k => { delete m[k]; }, keys: () => Object.keys(m) }; };
+
+t('18. validação rejeita estruturas malformadas (e aceita a válida)', () => {
+  const j = C.toJSON(sample());
+  assert(C.fromJSON(j).ok, 'JSON válido deve ser aceito');
+  const bad = (nome, fn) => { const c = JSON.parse(j); fn(c); const r = C.fromJSON(JSON.stringify(c)); assert.strictEqual(r.ok, false, nome); assert(r.errors.length, 'deve informar o problema: ' + nome); };
+  bad('id repetido', c => c.acts.push(Object.assign({}, c.acts[0])));
+  bad('id com aspas', c => { c.acts[0].id = 'x" onclick="1'; });
+  bad('título vazio', c => { c.acts[0].title = ' '; });
+  bad('prioridade', c => { c.acts[0].pri = 7; });
+  bad('minutos negativos', c => { c.acts[0].min = -5; });
+  bad('minutos como texto', c => { c.acts[0].min = '30'; });
+  bad('frequência vazia', c => { c.acts[0].freq[0].days = []; });
+  bad('dia da semana 9', c => { c.acts[0].freq[0].days = [9]; });
+  bad('evento invertido', c => { c.events[0].to = c.events[0].from; });
+  bad('evento repetido', c => c.events.push(Object.assign({}, c.events[0], { id: 'novo' })));
+  bad('evento em hábito', c => { c.events[0].act = c.acts[0].id; });
+  bad('mês inválido', c => { c.goals[0].period = '2026-13'; });
+  bad('alvo como texto', c => { c.goals[0].target = '100'; });
+  bad('targetHist malformado', c => { c.goals[0].targetHist = [{ at: 'x', prev: 1, value: 2 }]; });
+  bad('medição com valor texto', c => { c.meas[0].value = 'x'; });
+  bad('log malformado', c => c.log.push({ m: 5 }));
+  bad('limite fora da faixa', c => { c.cfg.th = 500; });
+  bad('margem zero', c => { c.cfg.margin = 0; });
+  bad('disponibilidade absurda', c => { c.cfg.avail[0] = 99999; });
+  bad('estado de ocorrência inválido', c => { c.occ[Object.keys(c.occ)[0]].st = 'xx'; });
+});
+
+t('19. segurança: esc neutraliza HTML e ids maliciosos são rejeitados', () => {
+  const s = C.esc('"><img src=x onerror=alert(1)>\'`');
+  assert(!/[<>"'`]/.test(s)); assert(s.includes('&lt;img'));
+  const c = JSON.parse(C.toJSON(sample())); c.goals[0].id = '"><script>';
+  assert.strictEqual(C.fromJSON(JSON.stringify(c)).ok, false);
+});
+
+t('20. importação é interrompida se o backup falha', () => {
+  const S = sample(), io = memIO({ failPut: k => k.startsWith('constancia-bak-') }), st = C.makeStore(io);
+  assert(st.save(S)); const antes = io.m['constancia-v3'];
+  const r = st.importText(C.toJSON(C.create()), S);
+  assert.strictEqual(r.ok, false); assert.strictEqual(io.m['constancia-v3'], antes);
+});
+
+t('21. importação: sucesso cria backup; falha de gravação mantém o estado e não confirma', () => {
+  const S = sample(), io = memIO(), st = C.makeStore(io); st.save(S);
+  const antes = io.m['constancia-v3'], r = st.importText(C.toJSON(C.create()), S);
+  assert(r.ok); assert(Object.keys(io.m).some(k => k.includes('antes-importar')));
+  assert.notStrictEqual(io.m['constancia-v3'], antes);
+  const f = { on: false }, io2 = memIO({ failPut: k => f.on && k === 'constancia-v3' }), st2 = C.makeStore(io2);
+  st2.save(S); const b2 = io2.m['constancia-v3']; f.on = true;
+  assert.strictEqual(st2.importText(C.toJSON(C.create()), S).ok, false);
+  assert.strictEqual(io2.m['constancia-v3'], b2);
+  assert.strictEqual(st2.save(S), false, 'falha de gravação não pode retornar sucesso');
+});
+
+t('22. carga: dado inválido não é sobrescrito; migração preserva a chave antiga e exige backup', () => {
+  let io = memIO(), st = C.makeStore(io); io.m['constancia-v3'] = '{"v":3,"acts":"x"}';
+  st.load(); assert(st.locked); assert.strictEqual(io.m['constancia-v3'], '{"v":3,"acts":"x"}');
+  assert.strictEqual(st.save(C.create()), false); assert(Object.keys(io.m).some(k => k.includes('invalido')));
+  const v2 = JSON.stringify({ v: 2, acts: [], occ: {}, goals: [], log: [], cfg: { th: 70, cap: 480 } });
+  io = memIO(); st = C.makeStore(io); io.m['constancia-v2'] = v2;
+  const r = st.load(); assert.strictEqual(r.S.v, 3); assert(io.m['constancia-v2'] && io.m['constancia-v3']);
+  assert(Object.keys(io.m).some(k => k.includes('antes-migrar')));
+  io = memIO({ failPut: k => k.startsWith('constancia-bak-') }); st = C.makeStore(io); io.m['constancia-v2'] = v2;
+  st.load(); assert(st.locked); assert(!io.m['constancia-v3']);
+});
+
+t('23. ausência de amostra é null; zero é 0%; integral é 100%; parcial não é integral', () => {
+  const S = mk(); assert.strictEqual(C.rates(S, C.win(S, D(6), 7)).te.v, null);
+  const a = hab(S, 'h', D(0)); assert.strictEqual(C.rates(S, C.win(S, D(1), 2)).te.v, 0);
+  mark(S, a, D(0), 'done'); mark(S, a, D(1), 'partial');
+  assert.strictEqual(C.rates(S, C.win(S, D(1), 2)).te.v, 50);
+  mark(S, a, D(1), 'done'); assert.strictEqual(C.rates(S, C.win(S, D(1), 2)).te.v, 100);
+});
+
+t('24. primeiro adiamento: origem e destino atribuídos às datas corretas', () => {
+  const S = mk(), a = task(S, 't', D(0)); mark(S, a, D(0), 'postponed', 'x');
+  const w = C.win(S, D(1), 2); assert.deepStrictEqual([w.rt, w.ra, w.p, w.po], [1, 1, 1, 1]);
+  assert.strictEqual(C.day(S, D(0)).p, 0); assert.strictEqual(C.day(S, D(1)).p, 1);
+  const i = C.postponeInfo(S, a); assert.deepStrictEqual([i.count, i.successive, i.final.date, i.final.status], [1, false, D(1), 'pending']);
+});
+
+t('25. adiamentos sucessivos, cancelamento posterior e histórico preservado', () => {
+  const S = mk(), a = task(S, 't', D(0));
+  mark(S, a, D(0), 'postponed'); mark(S, a, D(1), 'postponed'); mark(S, a, D(2), 'cancelled', 'desistiu');
+  const i = C.postponeInfo(S, a); assert.deepStrictEqual([i.count, i.successive, i.final.status], [2, true, 'cancelled']);
+  const w = C.win(S, D(2), 3); assert.deepStrictEqual([w.rt, w.ra, w.p], [1, 1, 0]);
+  mark(S, a, D(2), 'done'); assert.strictEqual(S.events.length, 2);
+  assert.strictEqual(C.postponeInfo(S, a).final.status, 'done');
+  assert.strictEqual(C.postponeSummary(S, D(0)).length, 1);
+});
+
+t('26. capacidade: fronteiras sem arredondar e disponibilidade dinâmica', () => {
+  const S = mk(); S.cfg.avail[1] = 300; hab(S, 'h', D(0), 241);
+  let c = C.capacity(S, D(0)); assert.strictEqual(c.level, 'exigente'); assert.strictEqual(c.ic, 80);   // 80,33%
+  S.cfg.avail[1] = 1000; c = C.capacity(S, D(0)); assert.strictEqual(c.level, 'margem');
+  const P = mk(); P.cfg.avail[1] = 1000; hab(P, 'h', D(0), 1001);
+  assert.strictEqual(C.capacity(P, D(0)).level, 'sobrecarga');                                         // 100,1%
+  hab(P, 'sem duração', D(0), 0); assert.strictEqual(C.capacity(P, D(0)).unsized, 1);
+});
+
+t('27. metas de redução com alvo zero e meta sem alvo válido', () => {
+  const S = mk(), g = Object.assign(goal(S), { inv: true, target: 0 }), p = () => C.progress(g, C.history(S, g.id));
+  assert.strictEqual(p(), null);
+  C.recordMeasure(S, g.id, 500, D(0), ''); assert.strictEqual(p(), 0);
+  C.recordMeasure(S, g.id, 200, D(1), ''); assert.strictEqual(p(), 60);
+  C.recordMeasure(S, g.id, 0, D(2), ''); assert.strictEqual(p(), 100);
+  assert.doesNotThrow(() => C.changeTarget(S, g.id, 0, 'quitar', D(2)));
+  const h = goal(S); assert.throws(() => C.changeTarget(S, h.id, 0, '', D(0)));
+  assert.strictEqual(C.progress(Object.assign({}, h, { target: 0, actual: 5 })), null);
+  assert(C.validate(S).ok);
+});
+
+t('28. medição fora de ordem mantém a cronologia e rejeita duplicata', () => {
+  const S = mk(), g = goal(S);
+  C.recordMeasure(S, g.id, 50, D(5), ''); C.recordMeasure(S, g.id, 30, D(2), ''); C.recordMeasure(S, g.id, 40, D(3), '');
+  assert.deepStrictEqual(C.history(S, g.id).map(m => [m.at, m.value, m.prev]), [[D(2), 30, null], [D(3), 40, 30], [D(5), 50, 40]]);
+  assert.strictEqual(g.actual, 50);
+  assert.throws(() => C.recordMeasure(S, g.id, 40, D(3), ''), /duplicada/);
+  assert(C.validate(S).ok);
+});
+
+t('29. sequência com mudança de frequência e cancelamento', () => {
+  const S = mk(), a = hab(S, 'h', D(0));
+  mark(S, a, D(0), 'done'); mark(S, a, D(1), 'done');
+  assert(C.setDays(S, a.id, [1, 3, 5], D(2)));
+  mark(S, a, D(2), 'done'); mark(S, a, D(4), 'cancelled');
+  assert.deepStrictEqual(C.streak(S, D(5)), { planned: 3, calendar: 3 });
+});
+
+t('30. alteração de alvo não apaga medições nem alvos anteriores', () => {
+  const S = mk(), g = goal(S); C.recordMeasure(S, g.id, 10, D(0), '');
+  C.changeTarget(S, g.id, 150, 'r1', D(1)); C.changeTarget(S, g.id, 80, 'r2', D(2));
+  assert.deepStrictEqual(g.targetHist.map(x => [x.prev, x.value, x.reason]), [[100, 150, 'r1'], [150, 80, 'r2']]);
+  assert.strictEqual(C.history(S, g.id).length, 1); assert(C.validate(S).ok);
+});
+
 console.log(`\n${ok} aprovados, ${fail} reprovados`);
 process.exit(fail ? 1 : 0);
