@@ -14,14 +14,14 @@ S = { v:3, acts[], occ{}, events[], goals[], meas[], log[], cfg{} }
   - arquivar grava `arch`. A atividade deixa de existir a partir dessa data e o histórico fica.
 - **occ** (ocorrências): mapa `"atividadeId|AAAA-MM-DD" → {st, note}`. A chave impede duplicação.
 - **events** (adiamentos): `{id, act, from, to, reason, at, rebuilt?}` com `to > from`. Liga a ocorrência original às reprogramações. `rebuilt` marca eventos reconstruídos na migração.
-- **goals**: `scope('week'|'month'), id, title, period` e, para o mês, `target, actual, unit, inv, sec, arch?, targetHist[]`. `actual` é sempre o valor da última medição. `targetHist` guarda `{at, prev, value, reason}`.
+- **goals**: `scope('week'|'month'), id, title, period` e, para o mês, `target, actual, unit, inv, sec, arch?, targetHist[]`. `actual` é o valor da medição mais recente por data. `targetHist` guarda `{at, prev, value, reason}` (justificativa obrigatória nas alterações novas). `base` = `{value, at}`: referência inicial explícita das metas de redução (opcional, definida uma vez).
 - **meas** (medições, só acrescentam): `{id, goal, at, prev, value, unit, note, ts}`.
 - **log**: texto das últimas 500 alterações. O histórico estruturado está em `events`, `meas` e `targetHist`.
 - **cfg**: `th` (limite de consistência, %), `minSample`, `margin` (%), `avail[7]` (minutos por dia da semana, domingo = 0).
 
 ## Invariantes (verificados em `Core.validate`)
 
-`Core.validate` confere todas as estruturas: ids no formato `[A-Za-z0-9_-]{1,64}` e únicos; tipos e tamanhos de texto; datas reais; números finitos em faixas aceitas (minutos 0–1440, percentuais 1–100); referências existentes; eventos só de tarefas, com destino posterior e sem sobreposição; `targetHist` em ordem; medições ligadas a metas do mês; `log` com `t` e `m`; configuração completa. Erros são listados com a posição do registro. Nada inválido é descartado: o app recusa o arquivo ou bloqueia a gravação e mantém uma cópia.
+`Core.validate` confere todas as estruturas: ids no formato `[A-Za-z0-9_-]{1,64}` e únicos; tipos e tamanhos de texto; datas reais; números finitos em faixas aceitas (minutos 0–1440, percentuais 1–100); referências existentes; eventos só de tarefas, com destino posterior, cada origem em estado `postponed`, cadeia contínua (o destino de um é a origem do seguinte), último destino igual à data atual da tarefa, e toda ocorrência `postponed` de tarefa com evento correspondente (exceto registros antigos marcados `legacy`, que a migração cria quando a cadeia antiga é contraditória); `targetHist` em ordem; medições ligadas a metas do mês; `log` com `t` e `m`; configuração completa. Erros são listados com a posição do registro. Nada inválido é descartado: o app recusa o arquivo ou bloqueia a gravação e mantém uma cópia.
 
 ## Migração
 
@@ -35,4 +35,4 @@ O bloco `/* CORE:BEGIN */ … /* CORE:END */` pode virar `js/core.js` sem ediç�
 
 ## Importação e backup
 
-O arquivo é validado, o backup dos dados atuais é gravado e conferido por leitura de volta, e só então o novo estado é gravado e conferido. Se qualquer etapa falhar, a importação é cancelada e os dados anteriores ficam. Salvamentos também são conferidos; a falha aparece na tela.
+O arquivo é validado, o backup dos dados atuais é gravado e conferido por leitura de volta, e só então o novo estado é gravado e conferido. Se qualquer etapa falhar, a importação é cancelada e os dados anteriores ficam. Todo salvamento valida o estado antes de gravar. Se for inválido, nada é gravado, o estado anterior fica intacto no armazenamento, a alteração é desfeita na memória e a tela mostra os erros. Salvamentos também são conferidos por leitura de volta. Ao carregar dados inválidos, o app bloqueia a gravação e só diz que guardou uma cópia se o backup foi confirmado.

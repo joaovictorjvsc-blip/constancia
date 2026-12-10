@@ -57,11 +57,28 @@ Consequência: um compromisso pendente numa data passada conta como não conclu�
 
 ## 7. Metas e medições
 
-- Medições só acrescentam. O realizado da meta é o valor da medição **mais recente por data** (empate: a inserida por último). `history()` devolve em ordem cronológica e recalcula `prev` e `delta`. Mesma meta, data e valor: rejeitada como duplicada.
-- **Maior é melhor** (`inv=false`): progresso = realizado ÷ alvo × 100; exige alvo > 0 (alvo ≤ 0 em dado antigo devolve "sem progresso").
-- **Menor é melhor** (`inv=true`), alvo > 0: alvo ÷ realizado × 100; realizado ≤ 0 vale 100%.
-- **Menor é melhor com alvo 0** (ex.: quitar uma dívida): realizado ≤ 0 vale 100%. Antes disso, progresso = redução percentual desde a **primeira medição por data** (inicial − atual) ÷ inicial × 100, mínimo 0%. Sem medição: sem progresso.
-- Mudar o alvo (`changeTarget`) acrescenta `{at, prev, value, reason}` em `targetHist`. O alvo novo vale para o progresso daí em diante; medições e alvos antigos ficam. Alvo 0 só é aceito em meta de redução. Ainda não há tela para mudar alvo.
+**Medições** só acrescentam. O realizado da meta é o valor da medição **mais recente por data** (empate na mesma data: a inserida por último). `history()` devolve em ordem cronológica e recalcula `prev` e `delta`.
+
+- O mesmo valor pode ser registrado em datas diferentes (e atualiza o realizado se for a data mais recente).
+- Mesma meta, mesma data e mesmo valor: rejeitada como duplicada. Mesma data com valor diferente: aceita (correção); vale a última inserida.
+- Inserir uma medição com data antiga não altera o realizado atual. Na tela, a data não pode ser futura.
+
+**Progresso** (`Core.progress`):
+
+| Tipo | Fórmula |
+|---|---|
+| Maior é melhor (alvo > 0) | realizado ÷ alvo × 100 |
+| Menor é melhor, alvo > 0 | alvo ÷ realizado × 100 (realizado ≤ 0 vale 100%) |
+| Menor é melhor, alvo = 0 | realizado ≤ 0: 100%. Senão: (inicial − realizado) ÷ inicial × 100, mínimo 0%, onde **inicial = `base.value`** |
+| Sem medição, alvo inválido ou, no alvo 0, sem referência inicial | sem progresso ("—") |
+
+**Referência inicial (`base`)** de metas de redução:
+- É informada explicitamente pela pessoa ao criar a meta (obrigatória se o alvo for 0) ou depois, em "Definir valor inicial". Nunca é deduzida da primeira medição: a tela só mostra a 1ª medição como sugestão no campo.
+- Só pode ser definida uma vez e é preservada quando o alvo muda. Ao voltar ao alvo 0, o mesmo `base` é reutilizado.
+- Alvo positivo não usa `base` (usa alvo ÷ realizado). Alvo 0 em meta que não é de redução não é aceito.
+- Meta de redução com alvo 0 criada antes desta versão e sem `base` continua válida, mas mostra "—" até definir o valor inicial.
+
+**Mudança de alvo** (`changeTarget`): exige justificativa e data, rejeita alvo igual ao atual e rejeita alvo 0 em meta de redução sem `base`. Acrescenta `{at, prev, value, reason}` em `targetHist`; medições e alvos antigos ficam. O progresso passa a usar o alvo novo sobre o realizado atual.
 
 ## 8. Limitações conhecidas
 

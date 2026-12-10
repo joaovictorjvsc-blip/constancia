@@ -334,14 +334,14 @@ t('26. capacidade: fronteiras sem arredondar e disponibilidade dinâmica', () =>
   hab(P, 'sem duração', D(0), 0); assert.strictEqual(C.capacity(P, D(0)).unsized, 1);
 });
 
-t('27. metas de redução com alvo zero e meta sem alvo válido', () => {
-  const S = mk(), g = Object.assign(goal(S), { inv: true, target: 0 }), p = () => C.progress(g, C.history(S, g.id));
+t('27. meta de redução até zero usa a referência inicial explícita', () => {
+  const S = mk(), g = Object.assign(goal(S), { inv: true, target: 0, base: { value: 500, at: D(0) } }), p = () => C.progress(g);
   assert.strictEqual(p(), null);
   C.recordMeasure(S, g.id, 500, D(0), ''); assert.strictEqual(p(), 0);
   C.recordMeasure(S, g.id, 200, D(1), ''); assert.strictEqual(p(), 60);
-  C.recordMeasure(S, g.id, 0, D(2), ''); assert.strictEqual(p(), 100);
-  assert.doesNotThrow(() => C.changeTarget(S, g.id, 0, 'quitar', D(2)));
-  const h = goal(S); assert.throws(() => C.changeTarget(S, h.id, 0, '', D(0)));
+  C.recordMeasure(S, g.id, 700, D(2), ''); assert.strictEqual(p(), 0, 'piora não gera progresso negativo');
+  C.recordMeasure(S, g.id, 0, D(3), ''); assert.strictEqual(p(), 100);
+  const h = goal(S); assert.throws(() => C.changeTarget(S, h.id, 0, 'x', D(0)));
   assert.strictEqual(C.progress(Object.assign({}, h, { target: 0, actual: 5 })), null);
   assert(C.validate(S).ok);
 });
@@ -368,6 +368,115 @@ t('30. alteração de alvo não apaga medições nem alvos anteriores', () => {
   C.changeTarget(S, g.id, 150, 'r1', D(1)); C.changeTarget(S, g.id, 80, 'r2', D(2));
   assert.deepStrictEqual(g.targetHist.map(x => [x.prev, x.value, x.reason]), [[100, 150, 'r1'], [150, 80, 'r2']]);
   assert.strictEqual(C.history(S, g.id).length, 1); assert(C.validate(S).ok);
+});
+
+
+/* ---------------- Entrega 1.1.1 ---------------- */
+t('31. [1] Store.save valida antes de gravar e preserva o estado anterior', () => {
+  const io = memIO(), st = C.makeStore(io), S = sample();
+  assert(st.save(S)); const antes = io.m['constancia-v3'];
+  S.acts[0].pri = 9;
+  assert.strictEqual(st.save(S), false);
+  assert.strictEqual(st.error.code, 'invalid'); assert(st.error.errors.join().includes('prioridade'));
+  assert.strictEqual(io.m['constancia-v3'], antes, 'estado anterior intacto');
+  S.acts[0].pri = 1; assert(st.save(S)); assert.strictEqual(st.error, null);
+  const f = { on: true }, io2 = memIO({ failPut: k => f.on && k === 'constancia-v3' }), st2 = C.makeStore(io2);
+  assert.strictEqual(st2.save(S), false); assert.strictEqual(st2.error.code, 'write');
+});
+
+t('32. [2] Store.load: falha de backup é diferente de falha de validação', () => {
+  const mkio = falha => { const io = memIO({ failPut: k => falha && k.startsWith('constancia-bak-') }); io.m['constancia-v3'] = '{"v":3,"acts":"x"}'; return io; };
+  let io = mkio(false), st = C.makeStore(io), r = st.load();
+  assert.deepStrictEqual([r.code, r.backup, st.locked], ['invalid', true, true]); assert(/cópia foi guardada/.test(r.msg));
+  io = mkio(true); st = C.makeStore(io); r = st.load();
+  assert.deepStrictEqual([r.code, r.backup, st.locked], ['invalid', false, true]);
+  assert(!/cópia foi guardada/.test(r.msg)); assert(/NÃO foi possível guardar/.test(r.msg));
+  assert.strictEqual(io.m['constancia-v3'], '{"v":3,"acts":"x"}'); assert.strictEqual(st.save(C.create()), false);
+  const io3 = memIO({ failPut: k => k.startsWith('constancia-bak-') }); io3.m['constancia-v2'] = JSON.stringify({ v: 2, acts: [], occ: {}, goals: [], log: [], cfg: { th: 70, cap: 480 } });
+  const st3 = C.makeStore(io3); assert.strictEqual(st3.load().code, 'backup-failed'); assert(st3.locked); assert(!io3.m['constancia-v3']);
+});
+
+t('33. [3] integridade de eventos de adiamento', () => {
+  const build = () => { const S = mk(), a = task(S, 't', D(0)); mark(S, a, D(0), 'postponed'); mark(S, a, D(1), 'postponed'); mark(S, a, D(2), 'postponed'); return S; };
+  assert(C.validate(build()).ok);
+  const bad = (nome, fn, texto) => { const S = build(); fn(S); const v = C.validate(S); assert.strictEqual(v.ok, false, nome); if (texto) assert(v.errors.join(' | ').includes(texto), nome + ': ' + v.errors.join(' | ')); };
+  const id = () => build().acts[0].id;
+  bad('origem não está postponed', S => { S.occ[S.acts[0].id + '|' + D(0)].st = 'done'; }, 'origem');
+  bad('origem sem ocorrência', S => { delete S.occ[S.acts[0].id + '|' + D(1)]; }, 'origem');
+  bad('cadeia descontínua', S => { S.events[0].to = D(2); }, 'descontínua');
+  bad('data final ≠ data atual', S => { S.acts[0].date = D(9); }, 'data atual');
+  bad('ocorrência adiada sem evento', S => { S.events = S.events.filter(e => e.from !== D(2)); S.acts[0].date = D(2); }, 'sem evento');
+  const L = mk(), a = task(L, 'legado', D(0)); L.occ[a.id + '|' + D(0)] = { st: 'postponed', note: '', legacy: true };
+  assert(C.validate(L).ok, 'registro antigo marcado como legacy é aceito');
+  const v2 = { v: 2, acts: [{ id: 't', title: 'x', kind: 'task', pri: 0, sec: '', min: 15, start: D(0), date: D(2), arch: null }],
+    occ: { ['t|' + D(0)]: { st: 'postponed', note: '' }, ['t|' + D(3)]: { st: 'postponed', note: '' } }, goals: [], log: [], cfg: { th: 70, cap: 300 } };
+  const r = C.migrate(v2); assert(r.ok && r.warnings.length === 1 && r.state.events.length === 0, 'cadeia contraditória antiga não vira evento');
+});
+
+t('34. [4] alteração de alvo: justificativa, data, histórico preservado', () => {
+  const S = mk(), g = goal(S); C.recordMeasure(S, g.id, 40, D(0), '');
+  assert.throws(() => C.changeTarget(S, g.id, 150, '  ', D(1)), /justificativa/i);
+  assert.throws(() => C.changeTarget(S, g.id, 100, 'igual', D(1)), /já tem esse valor/);
+  assert.throws(() => C.changeTarget(S, g.id, 150, 'x', 'ontem'), /Data/);
+  C.changeTarget(S, g.id, 150, ' mais ambição ', D(1)); C.changeTarget(S, g.id, 80, 'realismo', D(4));
+  assert.deepStrictEqual(g.targetHist.map(x => [x.at, x.prev, x.value, x.reason]), [[D(1), 100, 150, 'mais ambição'], [D(4), 150, 80, 'realismo']]);
+  assert.strictEqual(g.target, 80); assert.strictEqual(C.history(S, g.id).length, 1); assert.strictEqual(C.progress(g), 50);
+  assert(C.validate(S).ok);
+});
+
+t('35. [5] medições: mesmo valor em datas diferentes, duplicata só na mesma data', () => {
+  const S = mk(), g = goal(S);
+  C.recordMeasure(S, g.id, 10, D(1), ''); C.recordMeasure(S, g.id, 10, D(2), '');
+  assert.strictEqual(C.history(S, g.id).length, 2); assert.strictEqual(g.actual, 10);
+  assert.throws(() => C.recordMeasure(S, g.id, 10, D(2), ''), /duplicada/);
+  C.recordMeasure(S, g.id, 15, D(2), 'correção'); assert.strictEqual(g.actual, 15);
+  C.recordMeasure(S, g.id, 5, D(0), 'antiga'); assert.strictEqual(g.actual, 15, 'inserção antiga não muda o valor atual');
+  assert.deepStrictEqual(C.history(S, g.id).map(m => [m.at, m.value, m.prev]), [[D(0), 5, null], [D(1), 10, 5], [D(2), 10, 10], [D(2), 15, 10]]);
+  C.recordMeasure(S, g.id, 10, D(3), ''); assert.strictEqual(g.actual, 10, 'mesmo valor em data posterior atualiza o atual');
+  assert(C.validate(S).ok);
+});
+
+t('36. [6] referência inicial: explícita, preservada e independente das medições', () => {
+  assert.throws(() => C.addMonthGoal(mk(), { title: 'Dívida', target: 0, inv: true, unit: 'R$' }, D(0)), /valor inicial/i);
+  const S = mk(), g = C.addMonthGoal(S, { title: 'Dívida', target: 0, inv: true, unit: 'R$', base: 1000 }, D(0));
+  assert.deepStrictEqual(g.base, { value: 1000, at: D(0) });
+  C.recordMeasure(S, g.id, 600, D(1), ''); assert.strictEqual(C.progress(g), 40);
+  C.changeTarget(S, g.id, 100, 'meta intermediária', D(2));
+  assert.strictEqual(C.progress(g), Math.round(100 / 600 * 100), 'alvo positivo usa alvo ÷ realizado');
+  C.changeTarget(S, g.id, 0, 'voltei a zerar', D(3));
+  assert.deepStrictEqual(g.base, { value: 1000, at: D(0) }, 'base preservada'); assert.strictEqual(C.progress(g), 40);
+  assert.throws(() => C.setBase(S, g.id, 900, D(3)), /já foi definido/);
+  // histórico anterior à alteração do alvo, sem base: a 1ª medição NÃO vira referência automaticamente
+  const L = mk(), h = Object.assign(goal(L), { inv: true, target: 50 });
+  C.recordMeasure(L, h.id, 200, D(0), ''); C.recordMeasure(L, h.id, 120, D(1), '');
+  assert.throws(() => C.changeTarget(L, h.id, 0, 'quitar', D(2)), /valor inicial/i);
+  C.setBase(L, h.id, 200, D(2)); C.changeTarget(L, h.id, 0, 'quitar', D(2));
+  assert.strictEqual(C.progress(h), 40); assert.strictEqual(C.history(L, h.id).length, 2);
+  const sem = Object.assign(goal(mk()), { inv: true, target: 0, actual: 5 }); assert.strictEqual(C.progress(sem), null, 'sem base, sem progresso inventado');
+  assert(C.validate(S).ok && C.validate(L).ok);
+});
+
+t('37. invariantes: operações do núcleo nunca geram estado inválido (fuzz com 40 sementes)', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    let x = seed * 2654435761 % 4294967296; const rnd = n => { x = (x * 1664525 + 1013904223) % 4294967296; return Math.floor(x / 4294967296 * n); };
+    const S = mk(); let today = D(0);
+    for (let step = 0; step < 120; step++) {
+      const op = rnd(10);
+      if (op === 0) today = C.add(today, rnd(3));
+      else if (op === 1 && S.acts.length < 8) C.addAct(S, { title: 'a' + step, kind: rnd(2) ? 'task' : 'habit', min: rnd(60), pri: rnd(3) }, today);
+      else if (op === 2 && S.acts.length) { const a = S.acts[rnd(S.acts.length)]; if (a.kind === 'habit') C.setDays(S, a.id, [rnd(7), rnd(7), rnd(7)], today); }
+      else if (op === 3 && S.acts.length && rnd(6) === 0) C.archive(S, S.acts[rnd(S.acts.length)].id, today);
+      else if (op === 4) { if (!S.goals.length || rnd(3) === 0) try { C.addMonthGoal(S, { title: 'g', target: rnd(2) ? 100 : 0, inv: !!rnd(2), base: 50 }, today); } catch (e) {} else { const g = S.goals[rnd(S.goals.length)]; try { C.recordMeasure(S, g.id, rnd(200), C.add(today, -rnd(5)), ''); } catch (e) {} } }
+      else if (op === 5 && S.goals.length) { try { C.changeTarget(S, S.goals[rnd(S.goals.length)].id, rnd(150), 'r', today); } catch (e) {} }
+      else if (S.acts.length) {
+        const a = S.acts[rnd(S.acts.length)], late = a.kind === 'task' && a.date < today && !S.occ[a.id + '|' + a.date];
+        if (a.arch && today >= a.arch) continue;
+        if (C.eligible(S, a, today) || late) C.setStatus(S, a.id, ['done', 'partial', 'postponed', 'cancelled', 'rest', 'pending'][rnd(6)], 'n', today);
+      }
+      const v = C.validate(S); assert(v.ok, `semente ${seed}, passo ${step}: ${v.errors.join(' | ')}`);
+    }
+    assert(C.fromJSON(C.toJSON(S)).ok);
+  }
 });
 
 console.log(`\n${ok} aprovados, ${fail} reprovados`);
