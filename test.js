@@ -351,7 +351,7 @@ t('28. medição fora de ordem mantém a cronologia e rejeita duplicata', () => 
   C.recordMeasure(S, g.id, 50, D(5), ''); C.recordMeasure(S, g.id, 30, D(2), ''); C.recordMeasure(S, g.id, 40, D(3), '');
   assert.deepStrictEqual(C.history(S, g.id).map(m => [m.at, m.value, m.prev]), [[D(2), 30, null], [D(3), 40, 30], [D(5), 50, 40]]);
   assert.strictEqual(g.actual, 50);
-  assert.throws(() => C.recordMeasure(S, g.id, 40, D(3), ''), /duplicada/);
+  assert.throws(() => C.recordMeasure(S, g.id, 40, D(3), ''), /já existe/i);
   assert(C.validate(S).ok);
 });
 
@@ -424,15 +424,16 @@ t('34. [4] alteração de alvo: justificativa, data, histórico preservado', () 
   assert(C.validate(S).ok);
 });
 
-t('35. [5] medições: mesmo valor em datas diferentes, duplicata só na mesma data', () => {
+t('35. [5] medições: mesmo valor em datas diferentes; uma medição por meta por data', () => {
   const S = mk(), g = goal(S);
   C.recordMeasure(S, g.id, 10, D(1), ''); C.recordMeasure(S, g.id, 10, D(2), '');
   assert.strictEqual(C.history(S, g.id).length, 2); assert.strictEqual(g.actual, 10);
-  assert.throws(() => C.recordMeasure(S, g.id, 10, D(2), ''), /duplicada/);
-  C.recordMeasure(S, g.id, 15, D(2), 'correção'); assert.strictEqual(g.actual, 15);
-  C.recordMeasure(S, g.id, 5, D(0), 'antiga'); assert.strictEqual(g.actual, 15, 'inserção antiga não muda o valor atual');
-  assert.deepStrictEqual(C.history(S, g.id).map(m => [m.at, m.value, m.prev]), [[D(0), 5, null], [D(1), 10, 5], [D(2), 10, 10], [D(2), 15, 10]]);
-  C.recordMeasure(S, g.id, 10, D(3), ''); assert.strictEqual(g.actual, 10, 'mesmo valor em data posterior atualiza o atual');
+  assert.throws(() => C.recordMeasure(S, g.id, 10, D(2), ''), /já existe/i);
+  assert.throws(() => C.recordMeasure(S, g.id, 15, D(2), 'correção'), /já existe/i, 'valor diferente na mesma data também é rejeitado');
+  assert.strictEqual(C.history(S, g.id).length, 2, 'nada foi substituído'); assert.strictEqual(g.actual, 10);
+  C.recordMeasure(S, g.id, 5, D(0), 'antiga'); assert.strictEqual(g.actual, 10, 'inserção antiga não muda o valor atual');
+  assert.deepStrictEqual(C.history(S, g.id).map(m => [m.at, m.value, m.prev]), [[D(0), 5, null], [D(1), 10, 5], [D(2), 10, 10]]);
+  C.recordMeasure(S, g.id, 12, D(3), ''); assert.strictEqual(g.actual, 12);
   assert(C.validate(S).ok);
 });
 
@@ -477,6 +478,153 @@ t('37. invariantes: operações do núcleo nunca geram estado inválido (fuzz co
     }
     assert(C.fromJSON(C.toJSON(S)).ok);
   }
+});
+
+
+/* ---------------- Correção residual da Entrega 1.1.1 ---------------- */
+t('38. [1] commit restaura o último estado persistido em qualquer falha', () => {
+  const f = { on: false }, io = memIO({ failPut: k => f.on && k === 'constancia-v3' }), st = C.makeStore(io);
+  let S = C.create(); assert(st.commit(S).ok);
+  C.addAct(S, { title: 'A', kind: 'habit' }, D(0)); let r = st.commit(S); assert(r.ok); S = r.state;
+  const persistido = io.m['constancia-v3'];
+  C.addAct(S, { title: 'B (não gravada)', kind: 'habit' }, D(0)); f.on = true; r = st.commit(S);
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'write'); S = r.state;
+  assert.deepStrictEqual(S.acts.map(a => a.title), ['A'], 'a interface volta ao último estado gravado');
+  assert.strictEqual(io.m['constancia-v3'], persistido, 'dados anteriores preservados');
+  f.on = false; C.addAct(S, { title: 'C', kind: 'habit' }, D(0)); r = st.commit(S); assert(r.ok); S = r.state;
+  assert.deepStrictEqual(JSON.parse(io.m['constancia-v3']).acts.map(a => a.title), ['A', 'C'], 'operação posterior não grava a alteração que falhou');
+  const antes = io.m['constancia-v3']; S.acts[0].pri = 9; r = st.commit(S);
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'invalid'); S = r.state;
+  assert.strictEqual(S.acts[0].pri, 0); assert.strictEqual(io.m['constancia-v3'], antes);
+  assert.strictEqual(JSON.parse(st.good).acts.length, 2, 'snapshot só muda após gravação confirmada');
+});
+
+t('38b. [1] gravação que "parece" ok mas não confere, e estado bloqueado, também restauram', () => {
+  const m = {}, io = { get: k => (k in m ? m[k] : null), put: (k, v) => { if (k !== 'constancia-v3' || !m.__mentir) m[k] = v; return true; }, remove: k => { delete m[k]; }, keys: () => Object.keys(m) };
+  const st = C.makeStore(io); let S = C.create(); C.addAct(S, { title: 'A', kind: 'habit' }, D(0)); assert(st.commit(S).ok);
+  const antes = m['constancia-v3']; m.__mentir = true; C.addAct(S, { title: 'B', kind: 'habit' }, D(0));
+  const r = st.commit(S); assert.strictEqual(r.ok, false); assert.strictEqual(r.error.code, 'write');
+  assert.strictEqual(m['constancia-v3'], antes); assert.strictEqual(r.state.acts.length, 1);
+  const io2 = memIO(); io2.m['constancia-v3'] = '{"v":3,"acts":"x"}'; const st2 = C.makeStore(io2); const L = st2.load();
+  C.addAct(L.S, { title: 'X', kind: 'habit' }, D(0)); const r2 = st2.commit(L.S);
+  assert.strictEqual(r2.ok, false); assert.strictEqual(r2.error.code, 'locked'); assert.strictEqual(r2.state.acts.length, 0);
+  assert.strictEqual(io2.m['constancia-v3'], '{"v":3,"acts":"x"}');
+});
+
+t('39. [2] importação: falhas de armazenamento, mensagens distintas e coerência com o log', () => {
+  const base = () => { const S = sample(); return S; }, novo = () => { const S = C.create(); C.addAct(S, { title: 'Importada', kind: 'habit' }, D(0)); return C.toJSON(S); };
+  // falha ao gravar o estado novo
+  let f = { on: false }, io = memIO({ failPut: k => f.on && k === 'constancia-v3' }), st = C.makeStore(io), S = base(); st.commit(S);
+  const antes = io.m['constancia-v3']; f.on = true; const r1 = st.importText(novo(), S, 'Dados importados de arquivo');
+  assert.strictEqual(r1.ok, false); assert.strictEqual(r1.code, 'write-failed'); assert.strictEqual(io.m['constancia-v3'], antes);
+  const bak = Object.keys(io.m).filter(k => k.includes('antes-importar')); assert.strictEqual(bak.length, 1, 'backup preservado');
+  assert.deepStrictEqual(JSON.parse(io.m[bak[0]]), JSON.parse(C.toJSON(S)), 'backup contém o estado anterior');
+  // falha de backup
+  const io2 = memIO({ failPut: k => k.startsWith('constancia-bak-') }), st2 = C.makeStore(io2); st2.commit(S);
+  const r2 = st2.importText(novo(), S, 'x'); assert.strictEqual(r2.code, 'backup-failed');
+  // arquivo inválido
+  const r3 = st.importText('{"v":3,"acts":1}', S, 'x'); assert.strictEqual(r3.code, 'invalid-file');
+  assert.strictEqual(new Set([r1.error, r2.error, r3.error]).size, 3, 'mensagens distintas por causa');
+  // sucesso: o que foi persistido é exatamente o estado exibido, incluindo o log
+  f.on = false; const ok1 = st.importText(novo(), S, 'Dados importados de arquivo'); assert(ok1.ok);
+  assert.strictEqual(io.m['constancia-v3'], C.toJSON(ok1.state)); assert.strictEqual(JSON.parse(st.good).acts[0].title, 'Importada');
+  assert.strictEqual(ok1.state.log[0].m, 'Dados importados de arquivo');
+  assert.strictEqual(ok1.warnings.length, 0);
+  // sucesso com avisos (arquivo de versão anterior)
+  const antigo = JSON.parse(C.toJSON(sample())), g = antigo.goals[0]; antigo.meas.push(Object.assign({}, antigo.meas[0], { id: 'm2', value: 43 }));
+  const ok2 = st.importText(JSON.stringify(antigo), ok1.state, 'Dados importados de arquivo'); assert(ok2.ok); assert(ok2.warnings.length >= 1);
+  assert.strictEqual(C.validate(ok2.state).ok, true);
+});
+
+t('40. [3] unicidade de medições na validação; dados antigos preservados', () => {
+  const S = sample(), g = S.goals[0];
+  const dup = JSON.parse(C.toJSON(S)); dup.meas.push(Object.assign({}, dup.meas[0], { id: 'dup', value: 99 }));
+  const v = C.validate(dup); assert.strictEqual(v.ok, false); assert(v.errors.join().includes('mesma data'));
+  const st = C.makeStore(memIO()); assert.strictEqual(st.commit(dup).ok, false, 'a gravação rejeita duplicata');
+  const r = C.fromJSON(JSON.stringify(dup));       // arquivo de versão anterior: aceito, nada apagado
+  assert(r.ok && r.warnings.length === 1); assert.strictEqual(r.state.meas.length, 2);
+  assert.deepStrictEqual(r.state.meas.map(m => m.value), [42, 99], 'nenhuma medição foi apagada ou alterada');
+  assert.strictEqual(r.state.meas[0].legacy, true); assert.strictEqual(r.state.meas[1].legacy, undefined);
+  assert.throws(() => C.recordMeasure(r.state, g.id, 1, D(1), ''), /já existe/i, 'a regra vale também depois da normalização');
+  assert(C.validate(r.state).ok);
+});
+
+t('41. [4] histórico de alvos: cadeia, último valor e ordem', () => {
+  const mkS = () => { const S = mk(), g = goal(S); C.changeTarget(S, g.id, 150, 'a', D(1)); C.changeTarget(S, g.id, 80, 'b', D(2)); C.changeTarget(S, g.id, 120, 'c', D(2)); return S; };
+  assert(C.validate(mkS()).ok); assert(C.fromJSON(C.toJSON(mkS())).ok);
+  const bad = (nome, fn, txt) => { const S = mkS(); fn(S.goals[0], S); const v = C.validate(S); assert.strictEqual(v.ok, false, nome); assert(v.errors.join(' | ').includes(txt), nome + ': ' + v.errors.join(' | ')); };
+  bad('2º registro não parte do 1º', g => { g.targetHist[1].prev = 999; }, 'não parte do valor da anterior');
+  bad('último ≠ alvo atual', g => { g.target = 77; }, 'difere do alvo atual');
+  bad('fora de ordem', g => { g.targetHist[2].at = D(0); }, 'cronológica');
+  bad('valor negativo', g => { g.targetHist[0].value = -1; }, 'inválida');
+  bad('zero em meta de aumento', g => { g.targetHist[0].prev = 0; }, 'não positivo');
+  bad('histórico não é lista', g => { g.targetHist = {}; }, 'histórico de alvo');
+  const L = mk(), h = goal(L); L.goals[0].targetHist = [{ at: D(0), prev: 100, value: 100 }]; assert(C.validate(L).ok, 'histórico válido é aceito');
+});
+
+t('42. [5] integridade das metas na validação e nos dados importados', () => {
+  const inv = (o, extra) => { const S = mk(); S.goals.push(Object.assign({ id: 'g1', scope: 'month', title: 'x', period: '2026-03', target: 10, actual: null, unit: '', inv: false, sec: '' }, o, extra)); return S; };
+  const rej = (nome, S) => assert.strictEqual(C.validate(S).ok, false, nome);
+  rej('alvo negativo', inv({ target: -5 })); rej('maior é melhor com alvo 0', inv({ target: 0 }));
+  rej('base zero', inv({ inv: true, target: 0, base: { value: 0, at: D(0) } })); rej('base negativa', inv({ inv: true, target: 0, base: { value: -3, at: D(0) } }));
+  rej('base em meta de aumento', inv({ target: 5, base: { value: 3, at: D(0) } })); rej('alvo texto', inv({ target: '5' }));
+  assert(C.validate(inv({ inv: true, target: 0, base: { value: 1000, at: D(0) } })).ok, 'redução até zero com base positiva');
+  assert(C.validate(inv({ inv: true, target: 0 })).ok, 'redução sem base continua válida (sem progresso)');
+  // arquivos de versões anteriores: aceitos, marcados e sem cálculo de progresso inventado
+  const old = JSON.parse(C.toJSON(inv({ target: 0 }))), r = C.fromJSON(JSON.stringify(old));
+  assert(r.ok && r.warnings.length === 1 && r.state.goals[0].legacy === true); assert.strictEqual(C.progress(Object.assign(r.state.goals[0], { actual: 5 })), null);
+  const neg = C.fromJSON(JSON.stringify(inv({ target: -5 }))); assert(neg.ok && neg.state.goals[0].legacy === true);
+  assert.throws(() => C.addMonthGoal(mk(), { title: 'x', target: -1, inv: true, base: 5 }, D(0)));
+  assert.throws(() => C.addMonthGoal(mk(), { title: 'x', target: 0, inv: false }, D(0)));
+  assert.throws(() => C.setBase(inv({ inv: true, target: 0 }), 'g1', 0, D(0)));
+});
+
+function cadeias() {
+  const um = () => { const S = mk(), a = task(S, 'um', D(0)); mark(S, a, D(0), 'postponed', 'r1'); return S; };
+  const dois = () => { const S = mk(), a = task(S, 'dois', D(0)); mark(S, a, D(0), 'postponed', 'r1'); mark(S, a, D(1), 'postponed', 'r2'); mark(S, a, D(2), 'postponed', 'r3'); return S; };
+  const conclui = () => { const S = dois(); mark(S, S.acts[0], D(3), 'done'); return S; };
+  const cancela = () => { const S = dois(); mark(S, S.acts[0], D(3), 'cancelled', 'desistiu'); return S; };
+  return { um, dois, conclui, cancela };
+}
+
+t('43. [6] cadeias de adiamento válidas: um, sucessivos, conclusão e cancelamento', () => {
+  const c = cadeias(), esperado = { um: [1, 'pending'], dois: [3, 'pending'], conclui: [3, 'done'], cancela: [3, 'cancelled'] };
+  Object.keys(c).forEach(nome => {
+    const S = c[nome](), a = S.acts[0], i = C.postponeInfo(S, a);
+    assert(C.validate(S).ok, nome); assert.deepStrictEqual([i.count, i.final.status], esperado[nome], nome);
+    assert.strictEqual(i.successive, i.count > 1);
+    const R = C.fromJSON(C.toJSON(S)); assert(R.ok && JSON.stringify(R.state) === C.toJSON(S), nome + ': ida e volta idêntica');
+    const st = C.makeStore(memIO()), imp = st.importText(C.toJSON(S), C.create(), 'import'); assert(imp.ok, nome + ': importação'); assert.strictEqual(imp.state.events.length, S.events.length);
+    assert.deepStrictEqual(imp.state.events.map(e => [e.from, e.to, e.reason]), S.events.map(e => [e.from, e.to, e.reason]), 'histórico preservado');
+  });
+  const S = c.conclui(), w = C.win(S, D(3), 4); assert.deepStrictEqual([w.rt, w.ra, w.p, w.n], [1, 1, 1, 1]);
+  const X = c.cancela(), w2 = C.win(X, D(3), 4); assert.deepStrictEqual([w2.rt, w2.ra, w2.p, w2.n], [1, 1, 0, 0]);
+  assert.strictEqual(S.events.length, 3, 'conclusão não apaga eventos');
+});
+
+t('44. [6] cadeias contraditórias são rejeitadas na importação sem tocar nos dados atuais', () => {
+  const c = cadeias(), atual = sample(), io = memIO(), st = C.makeStore(io); st.commit(atual);
+  const antes = io.m['constancia-v3'], atualJSON = C.toJSON(atual);
+  const casos = {
+    'descontínua': S => { S.events[0].to = D(2); },
+    'dois eventos da mesma origem': S => { S.events.push(Object.assign({}, S.events[0], { id: 'dup', to: D(2) })); },
+    'destino ≤ origem': S => { S.events[1].to = S.events[1].from; },
+    'último destino ≠ data da tarefa': S => { S.acts[0].date = D(9); },
+    'origem não está adiada': S => { S.occ[S.acts[0].id + '|' + D(1)].st = 'done'; },
+    'origem sem ocorrência': S => { delete S.occ[S.acts[0].id + '|' + D(0)]; },
+    'adiada sem evento': S => { S.events.shift(); },
+    'evento de atividade inexistente': S => { S.events[0].act = 'zzz'; },
+    'evento em hábito': S => { S.acts.push({ id: 'hh', title: 'h', kind: 'habit', pri: 0, sec: '', min: 0, start: D(0), arch: null, freq: [{ from: D(0), days: [1] }] }); S.events[0].act = 'hh'; }
+  };
+  Object.keys(casos).forEach(nome => {
+    const S = c.dois(); casos[nome](S);
+    assert.strictEqual(C.validate(S).ok, false, nome);
+    const r = st.importText(JSON.stringify(S), atual, 'import'); assert.strictEqual(r.ok, false, nome); assert.strictEqual(r.code, 'invalid-file', nome);
+    assert.strictEqual(io.m['constancia-v3'], antes, nome + ': dados atuais intactos'); assert.strictEqual(C.toJSON(atual), atualJSON);
+  });
+  assert(!Object.keys(io.m).some(k => k.includes('antes-importar')), 'arquivo rejeitado não cria backup nem altera nada');
+  const L = c.dois(), a = L.acts[0]; Object.keys(L.occ).forEach(k => { L.occ[k].legacy = true; }); L.events = []; L.acts[0].date = D(3);
+  assert(C.validate(L).ok, 'registro antigo marcado legacy (cadeia que não pôde ser reconstruída) é aceito e preservado');
 });
 
 console.log(`\n${ok} aprovados, ${fail} reprovados`);

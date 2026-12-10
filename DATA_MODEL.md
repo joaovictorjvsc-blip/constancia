@@ -15,7 +15,7 @@ S = { v:3, acts[], occ{}, events[], goals[], meas[], log[], cfg{} }
 - **occ** (ocorrências): mapa `"atividadeId|AAAA-MM-DD" → {st, note}`. A chave impede duplicação.
 - **events** (adiamentos): `{id, act, from, to, reason, at, rebuilt?}` com `to > from`. Liga a ocorrência original às reprogramações. `rebuilt` marca eventos reconstruídos na migração.
 - **goals**: `scope('week'|'month'), id, title, period` e, para o mês, `target, actual, unit, inv, sec, arch?, targetHist[]`. `actual` é o valor da medição mais recente por data. `targetHist` guarda `{at, prev, value, reason}` (justificativa obrigatória nas alterações novas). `base` = `{value, at}`: referência inicial explícita das metas de redução (opcional, definida uma vez).
-- **meas** (medições, só acrescentam): `{id, goal, at, prev, value, unit, note, ts}`.
+- **meas** (medições, só acrescentam): `{id, goal, at, prev, value, unit, note, ts, legacy?}`. No máximo uma por meta por data (as exceções antigas ficam marcadas `legacy`).
 - **log**: texto das últimas 500 alterações. O histórico estruturado está em `events`, `meas` e `targetHist`.
 - **cfg**: `th` (limite de consistência, %), `minSample`, `margin` (%), `avail[7]` (minutos por dia da semana, domingo = 0).
 
@@ -27,6 +27,8 @@ S = { v:3, acts[], occ{}, events[], goals[], meas[], log[], cfg{} }
 
 `Core.migrate` aceita v1, v2 e v3, não altera a entrada e valida o resultado. No app: guarda cópia do dado antigo (`constancia-bak-*`, últimas 3), grava em `constancia-v3` e não apaga a chave antiga. Se o dado salvo não passar na validação, o app não sobrescreve nada e pede importação de backup.
 
+Em todas as migrações e importações, `normalize` marca como `legacy` (sem alterar valores nem apagar) medições repetidas na mesma data e metas com alvo incompatível com o tipo.
+
 Da v1: adiamentos antigos não tinham vínculo e não são trazidos. Da v2: eventos são reconstruídos a partir das ocorrências adiadas, e `cap` vira disponibilidade igual em todos os dias.
 
 ## Pronto para pastas
@@ -35,4 +37,6 @@ O bloco `/* CORE:BEGIN */ … /* CORE:END */` pode virar `js/core.js` sem ediç�
 
 ## Importação e backup
 
-O arquivo é validado, o backup dos dados atuais é gravado e conferido por leitura de volta, e só então o novo estado é gravado e conferido. Se qualquer etapa falhar, a importação é cancelada e os dados anteriores ficam. Todo salvamento valida o estado antes de gravar. Se for inválido, nada é gravado, o estado anterior fica intacto no armazenamento, a alteração é desfeita na memória e a tela mostra os erros. Salvamentos também são conferidos por leitura de volta. Ao carregar dados inválidos, o app bloqueia a gravação e só diz que guardou uma cópia se o backup foi confirmado.
+O arquivo é validado, o backup dos dados atuais é gravado e conferido por leitura de volta, e só então o novo estado é gravado e conferido. Se qualquer etapa falhar, a importação é cancelada e os dados anteriores ficam. `Store.commit` é o ponto único de gravação da interface: valida, grava, confere por leitura de volta e só então atualiza o snapshot de referência (`good`). Em qualquer falha (validação, armazenamento ou bloqueio) devolve o último estado persistido, e a interface passa a exibir esse estado; uma alteração que falhou nunca é gravada por uma operação posterior. A importação é atômica: uma única gravação já inclui a entrada de histórico, então não existe estado parcial; as mensagens distinguem arquivo inválido, falha de backup, falha de gravação, concluída e concluída com avisos.
+
+Todo salvamento valida o estado antes de gravar. Se for inválido, nada é gravado, o estado anterior fica intacto no armazenamento, a alteração é desfeita na memória e a tela mostra os erros. Salvamentos também são conferidos por leitura de volta. Ao carregar dados inválidos, o app bloqueia a gravação e só diz que guardou uma cópia se o backup foi confirmado.

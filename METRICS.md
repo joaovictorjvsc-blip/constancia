@@ -59,9 +59,10 @@ Consequência: um compromisso pendente numa data passada conta como não conclu�
 
 **Medições** só acrescentam. O realizado da meta é o valor da medição **mais recente por data** (empate na mesma data: a inserida por último). `history()` devolve em ordem cronológica e recalcula `prev` e `delta`.
 
-- O mesmo valor pode ser registrado em datas diferentes (e atualiza o realizado se for a data mais recente).
-- Mesma meta, mesma data e mesmo valor: rejeitada como duplicada. Mesma data com valor diferente: aceita (correção); vale a última inserida.
+- **Uma medição por meta por data.** Duas medições da mesma meta na mesma data são rejeitadas (valor igual ou diferente) e a anterior nunca é substituída. Não há edição de medição.
+- O mesmo valor pode ser registrado em datas diferentes.
 - Inserir uma medição com data antiga não altera o realizado atual. Na tela, a data não pode ser futura.
+- Dados de versões anteriores que já tinham duas medições na mesma data são importados sem apagar nada: as mais antigas ficam marcadas `legacy` (aviso na importação) e a última inserida vale como atual. `Core.validate` rejeita duplicatas não marcadas.
 
 **Progresso** (`Core.progress`):
 
@@ -80,9 +81,16 @@ Consequência: um compromisso pendente numa data passada conta como não conclu�
 
 **Mudança de alvo** (`changeTarget`): exige justificativa e data, rejeita alvo igual ao atual e rejeita alvo 0 em meta de redução sem `base`. Acrescenta `{at, prev, value, reason}` em `targetHist`; medições e alvos antigos ficam. O progresso passa a usar o alvo novo sobre o realizado atual.
 
+**Integridade validada** (`Core.validate`, também na importação e em cada gravação):
+- Alvo nunca negativo. "Maior é melhor" exige alvo positivo; "menor é melhor" aceita 0.
+- `base`, quando existe, é estritamente positiva e só existe em meta de redução.
+- `targetHist`: cada registro parte do valor do anterior, em ordem cronológica, e o último valor é o alvo atual. O alvo original não é guardado à parte no V3: o `prev` do primeiro registro é tomado como o original e só é verificável pela cadeia.
+- Metas de versões anteriores com alvo hoje inválido (negativo, ou zero em "maior é melhor") são aceitas, marcadas `legacy` e avisadas; ficam sem progresso até serem tratadas.
+
 ## 8. Limitações conhecidas
 
 - Dia só com adiamentos fica sem planejamento (neutro); a taxa de adiamento mostra o efeito.
 - Hábitos adiados antes da versão 3 continuam como "adiados" sem destino.
 - A meta de redução com alvo 0 usa a primeira medição como base; sem ela, mostra 0% até zerar.
-- Não existe fechamento mensal, IGD, reincidência por atividade nem prazo de meta.
+- Não existe fechamento mensal, IGD, reincidência por atividade, prazo de meta nem edição de medição.
+- Registros `legacy` (medições repetidas na mesma data, metas com alvo incompatível, cadeias de adiamento antigas que não puderam ser reconstruídas) são preservados e avisados, mas não são corrigidos automaticamente.

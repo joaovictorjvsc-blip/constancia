@@ -213,7 +213,7 @@ function recordMeasure(S,id,value,date,note){
  var g=monthGoal(S,id);if(!g)throw new Error('meta inexistente');
  if((typeof value!=='number'&&typeof value!=='string')||value===''||!isFinite(+value))throw new Error('valor inválido');
  if(!isDate(date))throw new Error('data inválida');
- if(S.meas.some(function(m){return m.goal===id&&m.at===date&&m.value===+value}))throw new Error('medição duplicada');
+ if(S.meas.some(function(m){return m.goal===id&&m.at===date}))throw new Error('Já existe uma medição desta meta nessa data. Ela não é substituída.');
  var h=history(S,id).filter(function(x){return x.at<=date});
  var m={id:uid(),goal:id,at:date,prev:h.length?h[h.length-1].value:null,value:+value,unit:g.unit||'',note:note||'',ts:Date.now()};
  S.meas.push(m);var all=sortedMeas(S,id);g.actual=all[all.length-1].value;
@@ -282,11 +282,22 @@ function fromV2(o,w){
   if(g.scope==='month'&&g.actual!==null&&g.actual!==undefined&&g.actual!=='')
    S.meas.push({id:uid(),goal:g.id,at:g.period+'-01',prev:null,value:+g.actual,unit:g.unit||'',note:'migrado da versão anterior',ts:0})});
  log(S,'Dados migrados para a versão 3');return S}
+/* Dados de versões anteriores podem ter duas medições na mesma data ou metas com alvo hoje inválido.
+   Nada é apagado nem alterado em valor: os registros são marcados legacy (e avisados) para continuarem válidos. */
+function normalize(S,w){
+ if(!S||!Array.isArray(S.meas)||!Array.isArray(S.goals))return;
+ var seen={},n=0,g2=0;
+ S.meas.forEach(function(m){if(m&&typeof m==='object'){var k=m.goal+'|'+m.at;(seen[k]=seen[k]||[]).push(m)}});
+ Object.keys(seen).forEach(function(k){var l=seen[k];for(var i=0;i<l.length-1;i++)if(l[i].legacy!==true){l[i].legacy=true;n++}});
+ S.goals.forEach(function(g){if(g&&g.scope==='month'&&g.legacy!==true&&typeof g.target==='number'&&(g.target<0||(!g.inv&&g.target<=0))){g.legacy=true;g2++}});
+ if(n)w.push(n+' medição(ões) repetida(s) na mesma data mantida(s) como registro histórico; vale a última inserida');
+ if(g2)w.push(g2+' meta(s) com alvo incompatível com o tipo mantida(s) como registro antigo, sem cálculo de progresso')}
 function migrate(raw){
  if(!raw||typeof raw!=='object')return{ok:false,errors:['formato inválido']};
  raw=JSON.parse(JSON.stringify(raw));var w=[],S;
  if(raw.v===V)S=raw;else if(raw.v===2)S=fromV2(raw,w);else if(Array.isArray(raw.tasks))S=fromV2(fromV1(raw),w);
  else return{ok:false,errors:['versão desconhecida']};
+ normalize(S,w);
  var r=validate(S);return r.ok?{ok:true,state:S,warnings:w}:{ok:false,errors:r.errors}}
 
 /* ---------- validação e serialização ---------- */
@@ -349,17 +360,24 @@ function validate(S){
   if(g.scope==='week'){if(!isDate(g.period))bad(w+': semana inválida');if(typeof g.done!=='boolean')bad(w+': situação inválida')}
   else if(g.scope==='month'){
    if(typeof g.period!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(g.period))bad(w+': mês inválido');
+   if(g.legacy!==undefined&&g.legacy!==true)bad(w+': marca legacy inválida');
    if(!num(g.target,-1e12,1e12))bad(w+': alvo inválido');
+   else if(g.legacy!==true){if(g.target<0)bad(w+': alvo negativo');else if(!g.inv&&g.target<=0)bad(w+': meta “maior é melhor” exige alvo positivo')}
    if(g.actual!==null&&g.actual!==undefined&&!num(g.actual,-1e12,1e12))bad(w+': realizado inválido');
    if(g.unit!==undefined&&!str(g.unit,20))bad(w+': unidade inválida');
    if(g.inv!==undefined&&typeof g.inv!=='boolean')bad(w+': sentido inválido');
    if(g.sec!==undefined&&!str(g.sec,60))bad(w+': setor inválido');
    if(g.arch!==undefined&&g.arch!==null&&!isDate(g.arch))bad(w+': data de arquivamento inválida');
-   if(g.base!==undefined&&(!g.base||!num(g.base.value,-1e12,1e12)||!isDate(g.base.at)))bad(w+': valor inicial inválido');
+   if(g.base!==undefined){if(!g.base||!num(g.base.value,0,1e12)||!(g.base.value>0)||!isDate(g.base.at))bad(w+': valor inicial deve ser estritamente positivo');else if(!g.inv)bad(w+': só metas de redução têm valor inicial')}
    if(g.targetHist!==undefined){if(!Array.isArray(g.targetHist))bad(w+': histórico de alvo inválido');
-    else g.targetHist.forEach(function(x,j){if(!x||!isDate(x.at)||!num(x.prev,-1e12,1e12)||!num(x.value,-1e12,1e12)||(x.reason!==undefined&&!str(x.reason,300))||(j&&x.at<g.targetHist[j-1].at))bad(w+': alteração de alvo '+(j+1)+' inválida')})}}
+    else g.targetHist.forEach(function(x,j,h){var lo=g.legacy===true?-1e12:0;
+     if(!x||!isDate(x.at)||!num(x.prev,lo,1e12)||!num(x.value,lo,1e12)||(x.reason!==undefined&&!str(x.reason,300)))return bad(w+': alteração de alvo '+(j+1)+' inválida');
+     if(!g.inv&&g.legacy!==true&&(x.prev<=0||x.value<=0))bad(w+': alteração de alvo '+(j+1)+' com valor não positivo em meta “maior é melhor”');
+     if(j&&x.at<h[j-1].at)bad(w+': alteração de alvo '+(j+1)+' fora de ordem cronológica');
+     if(j&&x.prev!==h[j-1].value)bad(w+': alteração de alvo '+(j+1)+' não parte do valor da anterior');
+     if(j===h.length-1&&x.value!==g.target)bad(w+': o último alvo registrado ('+x.value+') difere do alvo atual ('+g.target+')')})}}
   else bad(w+': escopo inválido')});
- var mid={};
+ var mid={},seenM={};
  S.meas.forEach(function(m,i){w='medição '+(i+1);
   if(!m||typeof m!=='object')return bad(w+': formato inválido');
   if(m.id!==undefined){if(typeof m.id!=='string'||!IDRE.test(m.id)||mid[m.id])bad(w+': id inválido ou repetido');else mid[m.id]=1}
@@ -369,7 +387,10 @@ function validate(S){
   if(!isDate(m.at))bad(w+': data inválida');
   if(m.unit!==undefined&&!str(m.unit,20))bad(w+': unidade inválida');
   if(m.note!==undefined&&!str(m.note,300))bad(w+': observação inválida');
-  if(m.ts!==undefined&&!num(m.ts,0,Infinity))bad(w+': carimbo inválido')});
+  if(m.ts!==undefined&&!num(m.ts,0,Infinity))bad(w+': carimbo inválido');
+  if(m.legacy!==undefined&&m.legacy!==true)bad(w+': marca legacy inválida');
+  if(gid[m.goal]&&isDate(m.at)){var sk=m.goal+'|'+m.at;(seenM[sk]=seenM[sk]||[]).push(m)}});
+ Object.keys(seenM).forEach(function(k){var l=seenM[k];if(l.length>1&&l.slice(0,-1).some(function(m){return m.legacy!==true}))bad('mais de uma medição da mesma meta na mesma data ('+k.split('|')[1]+')')});
  if(S.log.length>1000)bad('histórico de alterações excede 1000 registros');
  S.log.forEach(function(l,i){if(!l||typeof l!=='object'||!num(l.t,0,Infinity)||!str(l.m,1000))bad('registro de histórico '+(i+1)+' inválido')});
  if(n>e.length)e.push('… e mais '+(n-e.length)+' problema(s)');
@@ -381,7 +402,7 @@ function fromJSON(str){try{return migrate(JSON.parse(str))}catch(x){return{ok:fa
    io = {get(k), put(k,v)->boolean, remove(k), keys()}. A interface fornece o localStorage; os testes, um io falso. */
 function makeStore(io){
  var K='constancia-v3',OLD=['constancia-v2','constancia-v1'],P='constancia-bak-';
- var st={K:K,locked:false,
+ var st={K:K,locked:false,good:null,
   write:function(k,v){try{return io.put(k,v)===true&&io.get(k)===v}catch(e){return false}},
   backup:function(tag,raw){
    if(!st.write(P+Date.now()+'-'+tag,raw))return false;
@@ -392,9 +413,17 @@ function makeStore(io){
    if(st.locked){st.error={code:'locked',errors:['dados protegidos contra gravação']};return false}
    var v=validate(S);
    if(!v.ok){st.error={code:'invalid',errors:v.errors};return false}
-   if(!st.write(K,toJSON(S))){st.error={code:'write',errors:['falha ao gravar no armazenamento']};return false}
+   var prev=io.get(K);
+   if(!st.write(K,toJSON(S))){
+    if(prev!==null&&io.get(K)!==prev){try{io.put(K,prev)}catch(e){}}
+    st.error={code:'write',errors:['falha ao gravar no armazenamento']};return false}
    return true},
-  load:function(){
+  /* Grava e atualiza o snapshot de referência só após confirmação. Em qualquer falha devolve o último estado persistido. */
+  commit:function(S){
+   if(st.save(S)){st.good=toJSON(S);return{ok:true,state:S,error:null}}
+   return{ok:false,state:st.good?JSON.parse(st.good):S,error:st.error}},
+  load:function(){var r=st.loadState();st.good=toJSON(r.S);return r},
+  loadState:function(){
    var raw=io.get(K),res;
    if(raw){res=fromJSON(raw);
     if(res.ok)return{S:res.state,msg:res.warnings.length?'Avisos: '+res.warnings.join('; '):''};
@@ -407,14 +436,18 @@ function makeStore(io){
     if(!st.write(K,toJSON(res.state))){st.locked=true;return{S:res.state,code:'write-failed',msg:'Os dados antigos foram lidos, mas não foi possível gravar a nova versão. Exporte seus dados na aba Métrica.'}}
     return{S:res.state,msg:res.warnings.length?'Migrado com avisos: '+res.warnings.join('; '):''}}
    return{S:create(),msg:''}},
-  importText:function(text,S){
+  /* Importação atômica: valida, guarda e confere o backup, e grava uma única vez o estado novo já com a entrada de histórico. */
+  importText:function(text,S,logMsg){
    var r=fromJSON(text);
-   if(!r.ok)return{ok:false,error:'Arquivo inválido: '+r.errors.slice(0,3).join('; ')};
-   if(!st.backup('antes-importar',toJSON(S)))return{ok:false,error:'Importação cancelada: não foi possível guardar a cópia de segurança dos dados atuais.'};
+   if(!r.ok)return{ok:false,code:'invalid-file',error:'Arquivo inválido: '+r.errors.slice(0,3).join('; ')};
+   if(!st.backup('antes-importar',toJSON(S)))return{ok:false,code:'backup-failed',error:'Importação cancelada: não foi possível guardar a cópia de segurança dos dados atuais. Nada foi alterado.'};
+   if(logMsg)log(r.state,logMsg);
+   var v=validate(r.state);if(!v.ok)return{ok:false,code:'invalid-file',error:'Arquivo inválido: '+v.errors.slice(0,3).join('; ')};
    var prev=io.get(K),was=st.locked;st.locked=false;
    if(!st.write(K,toJSON(r.state))){
     st.locked=was;if(prev!==null&&io.get(K)!==prev){try{io.put(K,prev)}catch(e){}}
-    return{ok:false,error:'Importação cancelada: falha ao gravar. Os dados anteriores foram mantidos.'}}
+    return{ok:false,code:'write-failed',error:'Importação não concluída: falha ao gravar o novo estado. Os dados anteriores foram mantidos e a cópia de segurança foi guardada.'}}
+   st.good=toJSON(r.state);
    return{ok:true,state:r.state,warnings:r.warnings}}};
  return st}
 
@@ -450,10 +483,14 @@ var T=ds(new Date()),OPEN=null,OPENG=null,OPENT=null,WK,MO;
 function mon(s){return add(s,-((wd(s)+6)%7))}
 function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').textContent=DF[wd(T)]+', '+fd(T)}
 function warn(m,good){var w=$('warn');w.textContent=m;w.hidden=!m;w.className=good?'ok':''}
-var good=null;
-function save(){var ok=Store.save(S),e=Store.error||{errors:[]};if(ok){good=Core.toJSON(S);warn('')}else if(e.code==='invalid'&&good)S=JSON.parse(good);if(!ok)warn(e.code==='invalid'?'Alteração desfeita: os dados ficariam inválidos ('+e.errors.slice(0,2).join('; ')+'). Os dados anteriores foram preservados.':e.code==='locked'?'Os dados salvos estão protegidos e esta alteração não foi gravada. Importe um backup na aba Métrica.':'Não foi possível salvar neste aparelho (armazenamento cheio ou indisponível). Os dados anteriores foram preservados. Exporte na aba Métrica.');return ok}
+function save(){
+ var r=Store.commit(S);
+ if(r.ok){warn('');return true}
+ S=r.state;var e=r.error||{errors:[]};
+ warn(e.code==='invalid'?'Alteração desfeita: os dados ficariam inválidos ('+e.errors.slice(0,2).join('; ')+'). Os dados anteriores foram preservados.':e.code==='locked'?'Os dados salvos estão protegidos: a alteração não foi gravada e foi desfeita. Importe um backup na aba Métrica.':'Não foi possível gravar neste aparelho (armazenamento cheio ou indisponível). A alteração foi desfeita e os dados anteriores foram preservados. Exporte na aba Métrica.');
+ return false}
 function log(m){Core.log(S,m)}
-function load(){var r=Store.load();S=r.S;good=Core.toJSON(S);warn(r.msg||'')}
+function load(){var r=Store.load();S=r.S;warn(r.msg||'')}
 function find(id){return Core.find(S,id)}
 function el(a,d){return Core.eligible(S,a,d)}
 function st(a,d){return Core.status(S,a,d)}
@@ -579,7 +616,7 @@ $('viewO').onclick=function(e){var b=e.target.closest('button');if(!b)return;var
  else if(a==='mrec'){var li=b.closest('li'),v=li.querySelector('[data-f=v]').value,dt=li.querySelector('[data-f=d]').value;
   if(v===''){warn('Informe o valor realizado.');return}
   if(!Core.isDate(dt)||dt>T){warn('Data inválida: a medição não pode ser futura.');return}
-  try{Core.recordMeasure(S,id,v,dt,'')}catch(x){warn(x.message==='medição duplicada'?'Já existe uma medição com esse valor nessa data.':x.message);return}}
+  try{Core.recordMeasure(S,id,v,dt,'')}catch(x){warn(x.message);return}}
  else if(a==='mts'){var li3=b.closest('li');
   try{Core.changeTarget(S,id,li3.querySelector('[data-f=nt]').value,li3.querySelector('[data-f=nr]').value,T)}catch(x){warn(x.message);return}OPENT=null}
  else if(a==='mbs'){try{Core.setBase(S,id,b.closest('li').querySelector('[data-f=bv]').value,T)}catch(x){warn(x.message);return}}
@@ -593,8 +630,9 @@ $('viewM').onchange=function(e){var t=e.target;
   r.onload=function(){var chk=Core.fromJSON(r.result);
   if(!chk.ok){warn('Arquivo inválido: '+chk.errors.slice(0,3).join('; '));return}
   if(!confirm('Substituir os dados atuais pelos do arquivo? Uma cópia dos dados atuais será guardada antes.'))return;
-  var res=Store.importText(r.result,S);if(!res.ok){warn(res.error);return}
-  S=res.state;Core.log(S,'Dados importados de arquivo');save();render();warn('Importação concluída.'+(res.warnings.length?' Avisos: '+res.warnings.join('; '):''),true)};r.readAsText(f);t.value='';return}
+  var res=Store.importText(r.result,S,'Dados importados de arquivo');
+  if(!res.ok){warn(res.error);return}
+  S=res.state;render();warn(res.warnings.length?'Importação concluída com avisos: '+res.warnings.join('; '):'Importação concluída.',true)};r.readAsText(f);t.value='';return}
  else return;
  save();render()};
 $('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');
