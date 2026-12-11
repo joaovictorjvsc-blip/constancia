@@ -342,6 +342,53 @@ function unlinked(S){
  var a=actives(S).filter(function(l){return l.to==='obj'||l.to==='goal'||live(S,'q',l.tid)}),g={},x={};
  a.forEach(function(l){if(l.from==='goal'&&live(S,'q',l.tid))g[l.fid]=1;if(l.from==='act')x[l.fid]=1});
  return{goals:S.goals.filter(function(y){return y.scope==='month'&&!y.arch&&!g[y.id]}).map(function(y){return y.id}),acts:S.acts.filter(function(y){return !y.arch&&!x[y.id]}).map(function(y){return y.id})}}
+
+/* ---------- Entrega 2.1: indicadores gerenciais (somente leitura, nada é gravado) ---------- */
+function mEnd(p){var y=+p.slice(0,4),m=+p.slice(5,7);return C.add(m===12?(y+1)+'-01-01':y+'-'+(m<9?'0':'')+(m+1)+'-01',-1)}
+function pctS(a,b,min){return{a:a,b:b,low:b<min,v:(b>=min&&b>0)?Math.round(a/b*100):null}}
+function frozen(S,kind,id){var x=get(S,kind==='obj'?'objs':'qs',id),r=null;if(!x)return null;
+ if(x.st==='concluido'||x.st==='cancelado')box(S).hist.forEach(function(h){if(h.kind===kind&&h.ref===id&&h.field==='st'&&h.value===x.st&&(!r||h.at>=r))r=h.at});
+ if(x.arch&&(!r||x.arch<r))r=x.arch;return r}
+function execOf(S,ids,s,e,today){var end=e<today?e:today,p=0,n=0,pa=0;
+ ids.forEach(function(id){var a=C.find(S,id);if(!a)return;for(var d=s,i=0;d<=end&&i<800;d=C.add(d,1),i++){if(!C.eligible(S,a,d))continue;var t=C.status(S,a,d);if(t==='cancelled'||t==='rest'||t==='postponed')continue;p++;if(t==='done')n++;else if(t==='partial')pa++}});
+ var r=pctS(n,p,S.cfg.minSample||10);r.partial=pa;r.acts=ids.length;return r}
+function indicators(S,today){
+ var b=box(S),al=actives(S);
+ function goalsOfQ(q){var m={};al.forEach(function(l){if(l.from==='goal'&&l.to==='q'&&l.tid===q)m[l.fid]=1});return Object.keys(m)}
+ function actsOf(gs,extra){var m={};(extra||[]).forEach(function(x){m[x]=1});al.forEach(function(l){if(l.from==='act'&&l.to==='goal'&&gs.indexOf(l.tid)>=0)m[l.fid]=1});return Object.keys(m)}
+ function gprog(ids){var ms=0,hit=0,n=0;ids.forEach(function(id){var g=S.goals.filter(function(y){return y.id===id&&y.scope==='month'})[0];if(!g)return;n++;var v=C.progress(g);if(v!==null){ms++;if(v>=100)hit++}});return{goals:n,measured:ms,unmeasured:n-ms,hit:hit,rate:pctS(hit,ms,1)}}
+ function cap(e,f){return f&&f<e?f:e}
+ var objs=b.objs.map(function(o){
+  var inactive=!!o.arch||o.st==='cancelado',fz=frozen(S,'obj',o.id),oe=cap(o.end,fz);
+  var qa=b.qs.filter(function(q){return q.obj===o.id&&!q.arch&&q.st!=='cancelado'}),gset={};
+  var qout=qa.map(function(q){var prev=null;qa.forEach(function(p){if(p.due<q.due&&(!prev||p.due>prev))prev=p.due});
+   var gs=goalsOfQ(q.id),qf=frozen(S,'q',q.id),qs=prev?C.add(prev,1):o.start,qe=cap(cap(q.due,qf),fz);gs.forEach(function(g){gset[g]=1});
+   return{id:q.id,st:q.st,win:{start:qs,end:qe,frozen:qf},exec:execOf(S,actsOf(gs),qs,qe,today),prog:gprog(gs),goalsLinked:gs.length}});
+  var gl=Object.keys(gset),direct=al.filter(function(l){return l.from==='act'&&l.to==='obj'&&l.tid===o.id}).map(function(l){return l.fid});
+  var ex=execOf(S,actsOf(gl,direct),o.start,oe,today),gp=gprog(gl);
+  var done=qa.filter(function(q){return q.st==='concluido'}).length;
+  var pr={qs:qa.length,done:done,suspended:qa.filter(function(q){return q.st==='suspenso'}).length,cancelled:b.qs.filter(function(q){return q.obj===o.id&&!q.arch&&q.st==='cancelado'}).length,rate:pctS(done,qa.length,1),goals:gp};
+  var el=null;var span=Math.round((Date.parse(o.end)-Date.parse(o.start))/864e5)+1,gone=Math.round((Date.parse(cap(oe,today))-Date.parse(o.start))/864e5)+1;
+  if(span>0)el=Math.max(0,Math.min(100,Math.round(gone/span*100)));
+  var res,rs=results(S,o.id);
+  if(o.qual)res={kind:'qualitativo',v:null};
+  else if(o.actual===null)res={kind:'sem_medicao',v:null,n:0};
+  else{var v=null;if(o.base!==null&&o.base!==o.target)v=Math.round((o.actual-o.base)/(o.target-o.base)*100);else if(o.base===null&&o.target>0)v=Math.round(o.actual/o.target*100);
+   res={kind:'medido',v:v,actual:o.actual,target:o.target,base:o.base,n:rs.length,last:rs[rs.length-1].at}}
+  var fl=[];
+  if(!o.qual&&o.st==='concluido'&&res.kind==='sem_medicao')fl.push('concluido_sem_medicao');
+  if(!o.qual&&o.st==='concluido'&&res.v!==null&&res.v<100)fl.push('concluido_resultado_abaixo');
+  if(!o.qual&&res.kind==='medido'&&res.v>0&&ex.b===0)fl.push('resultado_sem_execucao');
+  if(!o.qual&&res.kind==='sem_medicao'&&ex.b>0)fl.push('execucao_sem_resultado');
+  return{id:o.id,st:o.st,inactive:inactive,win:{start:o.start,end:oe,frozen:fz},exec:ex,prog:pr,time:el,result:res,flags:fl,qs:qout,linked:gl.length+direct.length+qout.length>0}});
+ var goals=S.goals.filter(function(g){return g.scope==='month'}).map(function(g){
+  var as=al.filter(function(l){return l.from==='act'&&l.to==='goal'&&l.tid===g.id}).map(function(l){return l.fid});
+  return{id:g.id,exec:execOf(S,as,g.period+'-01',mEnd(g.period),today),progress:C.progress(g)}});
+ var u=unlinked(S),act=objs.filter(function(x){return !x.inactive&&x.st!=='concluido'}),cnt={};
+ objs.forEach(function(x){if(b.objs.filter(function(o){return o.id===x.id})[0].arch)cnt.arquivado=(cnt.arquivado||0)+1;else cnt[x.st]=(cnt[x.st]||0)+1});
+ return{objs:objs,goals:goals,portfolio:{byStatus:cnt,activeObjs:act.length},
+  unassoc:{goals:u.goals,acts:u.acts,objsNoLinks:act.filter(function(x){return !x.linked}).map(function(x){return x.id}),
+   qsNoGoals:[].concat.apply([],act.map(function(x){return x.qs.filter(function(q){return !q.goalsLinked}).map(function(q){return q.id})}))}}}
 function validate(S,bad){
  var b=S.strat;if(b===undefined)return;
  if(!b||typeof b!=='object'||['objs','qs','links','hist'].some(function(k){return !Array.isArray(b[k])}))return bad('estrutura estratégica inválida');
@@ -366,9 +413,8 @@ function validate(S,bad){
   if(!C.isDate(l.at)||(l.off!==null&&!C.isDate(l.off)))bad(w+': datas inválidas')});
  var seen={};b.links.forEach(function(l){if(l&&!l.off){var k=[l.from,l.fid,l.to,l.tid].join('|');if(seen[k])bad('vínculo ativo duplicado');seen[k]=1}});
  b.hist.forEach(function(h,i){if(!h||(h.kind!=='obj'&&h.kind!=='q')||!(h.kind==='obj'?os[h.ref]:qs[h.ref])||!C.isDate(h.at))bad('histórico estratégico '+(i+1)+' inválido')})}
-return{ST:ST,box:box,addObj:addObj,addQ:addQ,setSt:setSt,change:change,setResult:setResult,results:results,archive:archive,live:live,link:link,unlink:unlink,summary:summary,unlinked:unlinked,validate:validate}}
+return{ST:ST,box:box,addObj:addObj,addQ:addQ,setSt:setSt,change:change,setResult:setResult,results:results,archive:archive,live:live,link:link,unlink:unlink,summary:summary,unlinked:unlinked,indicators:indicators,validate:validate}}
 var Strat=makeStrat({uid:uid,log:log,isDate:isDate,ftext:ftext,add:add,find:find,eligible:eligible,status:status,progress:progress});
-
 /* ---------- migração ---------- */
 function fromV1(o){
  var S={v:2,acts:[],occ:{},goals:[],log:[],cfg:{th:70,cap:480}};
@@ -714,29 +760,37 @@ function ttl(list,id){var x=list.filter(function(y){return y.id===id})[0];return
 function opts(l){return l.map(function(x){return '<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>'}).join('')}
 function stSel(k,x){return '<select data-f="sts" data-k="'+k+'" data-id="'+esc(x.id)+'" aria-label="Situação">'+Y.ST.map(function(t){return '<option value="'+t+'"'+(t===x.st?' selected':'')+'>'+STL[t]+'</option>'}).join('')+'</select>'}
 function lkBox(from,to,tid,list,txt){return list.length?'<div class="grow" style="margin:6px 0 0"><select aria-label="'+txt+'">'+opts(list)+'</select><button data-a="lk" data-from="'+from+'" data-to="'+to+'" data-tid="'+esc(tid)+'">'+txt+'</button></div>':''}
+
+var FLT={concluido_sem_medicao:'Concluído sem nenhuma medição de resultado.',concluido_resultado_abaixo:'Concluído com resultado medido abaixo de 100%.',resultado_sem_execucao:'Há resultado, mas nenhuma atividade vinculada o explica.',execucao_sem_resultado:'Há execução, mas o resultado ainda não foi medido.'};
+function rt(r){return r.v!==null?r.v+'% ('+r.a+' de '+r.b+')':r.b?'dados insuficientes ('+r.a+' de '+r.b+'; mínimo '+(S.cfg.minSample||10)+')':'sem ocorrências planejadas'}
+function indHtml(i){var p=i.prog,g=p.goals,r=i.result,o=[];
+ o.push('<div class="tag" style="margin-top:6px"><b>Execução</b> (atividades vinculadas): '+rt(i.exec)+(i.exec.partial?' · '+i.exec.partial+' parcial(is) não contam':'')+'</div>');
+ o.push('<div class="tag"><b>Progresso</b> (marcos e metas): '+(p.qs?p.done+' de '+p.qs+' trimestrais concluídos':'sem trimestrais')+(p.suspended?' · '+p.suspended+' suspenso(s)':'')+(p.cancelled?' · '+p.cancelled+' cancelado(s) fora da conta':'')+' · '+(g.goals?g.hit+' de '+g.measured+' metas medidas atingidas'+(g.unmeasured?' · '+g.unmeasured+' sem medição':''):'sem metas vinculadas')+'</div>');
+ o.push('<div class="tag"><b>Resultado</b>: '+(r.kind==='qualitativo'?'qualitativo, sem valor numérico':r.kind==='sem_medicao'?'sem medição':(r.v!==null?r.v+'% do caminho até o alvo · ':'')+esc(r.actual)+' de '+esc(r.target)+' · '+r.n+' medição(ões)')+'</div>');
+ if(i.time!==null)o.push('<div class="tag">Tempo decorrido: '+i.time+'% do período'+(i.win.frozen?' (encerrado em '+fd(i.win.frozen)+')':'')+'</div>');
+ i.flags.forEach(function(f){o.push('<div class="tag" style="color:var(--warn)">⚠ '+FLT[f]+'</div>')});
+ return o.join('')}
+function qiHtml(id,oi){var q=oi.qs.filter(function(x){return x.id===id})[0];if(!q)return '';return '<div class="tag">Execução do trimestre: '+rt(q.exec)+' · metas atingidas: '+(q.prog.measured?q.prog.hit+' de '+q.prog.measured:'sem metas medidas')+(q.prog.unmeasured?' ('+q.prog.unmeasured+' sem medição)':'')+'</div>'}
 function renderE(){
  var b=Y.box(S),goals=S.goals.filter(function(g){return g.scope==='month'&&!g.arch}),acts=S.acts.filter(function(a){return !a.arch}),al=b.links.filter(function(l){return !l.off});
  function ul(l,t){return '<div class="rw tag"><span style="flex:1">'+esc(t)+'</span><button class="ico" data-a="ul" data-id="'+esc(l.id)+'">Desvincular</button></div>'}
  function actsOf(goalId){return al.filter(function(l){return l.to==='goal'&&l.tid===goalId}).map(function(l){return ul(l,'↳ atividade: '+ttl(S.acts,l.fid))}).join('')}
- var un=Y.unlinked(S),h='<h2 class="sec" style="margin-top:0">Objetivos estratégicos</h2><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div>';
+ var IND=Y.indicators(S,T),un=Y.unlinked(S),h='<h2 class="sec" style="margin-top:0">Objetivos estratégicos</h2><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div>';
  var os=b.objs.filter(function(o){return !o.arch});
  h+=os.length?'<ul>'+os.map(function(o){
-  var sm=Y.summary(S,o.id,T),qs=b.qs.filter(function(q){return q.obj===o.id&&!q.arch}),id=esc(o.id);
+  var oi=IND.objs.filter(function(x){return x.id===o.id})[0],qs=b.qs.filter(function(q){return q.obj===o.id&&!q.arch}),id=esc(o.id);
   var r='<li><div class="rw"><div class="t"><b>'+esc(o.title)+'</b><div class="tag">'+esc(o.sec)+' · '+fd(o.start)+' a '+fd(o.end)+(o.qual?' · qualitativo':' · alvo '+esc(o.target)+' '+esc(o.unit)+(o.base!==null?' · inicial '+esc(o.base):''))+(o.ind?' · '+esc(o.ind):'')+'</div></div>'+stSel('obj',o)+'</div>'+(o.desc?'<div class="tag">'+esc(o.desc)+'</div>':'')+
-  '<div class="tag" style="margin-top:6px"><b>Execução:</b> '+(sm.exec.acts?sm.exec.done+' de '+sm.exec.planned+' ocorrências concluídas ('+sm.exec.acts+' atividade(s))':'sem atividades vinculadas')+'</div>'+
-  '<div class="tag"><b>Progresso:</b> '+sm.prog.qsDone+' de '+sm.prog.qs+' trimestrais concluídos · '+sm.prog.goalsHit+' de '+sm.prog.goals+' metas mensais atingidas</div>'+
-  '<div class="tag"><b>Resultado:</b> '+(o.qual?'objetivo qualitativo (sem valor numérico)':o.actual===null?'sem medição':esc(o.actual)+' de '+esc(o.target)+' '+esc(o.unit)+(sm.result&&sm.result.target?' ('+Math.round(o.actual/o.target*100)+'%)':''))+'</div>'+
-  '<div class="seg" style="margin-top:6px">'+(o.qual?'':'<button data-a="ores" data-id="'+id+'">Registrar resultado</button><button data-a="otg" data-id="'+id+'">Alterar alvo</button>')+'<button data-a="oend" data-id="'+id+'">Alterar prazo</button><button data-a="ohist" data-id="'+id+'">Histórico</button><button data-a="oar" data-id="'+id+'">Arquivar</button></div>'+
+  indHtml(oi)+'<div class="seg" style="margin-top:6px">'+(o.qual?'':'<button data-a="ores" data-id="'+id+'">Registrar resultado</button><button data-a="otg" data-id="'+id+'">Alterar alvo</button>')+'<button data-a="oend" data-id="'+id+'">Alterar prazo</button><button data-a="ohist" data-id="'+id+'">Histórico</button><button data-a="oar" data-id="'+id+'">Arquivar</button></div>'+
   al.filter(function(l){return l.to==='obj'&&l.tid===o.id}).map(function(l){return ul(l,'atividade: '+ttl(S.acts,l.fid))}).join('')+lkBox('act','obj',o.id,acts,'Vincular atividade');
   r+='<h2 class="sec" style="margin:12px 0 6px">Trimestrais</h2>'+(qs.length?qs.map(function(q){
-   return '<div class="pan"><div class="rw"><div class="t">'+esc(q.title)+'<div class="tag">esperado: '+esc(q.expected)+' · prazo '+fd(q.due)+'</div></div>'+stSel('q',q)+'</div><div class="seg"><button data-a="qdue" data-id="'+esc(q.id)+'">Alterar prazo</button><button data-a="qar" data-id="'+esc(q.id)+'">Arquivar</button></div>'+
+   return '<div class="pan"><div class="rw"><div class="t">'+esc(q.title)+'<div class="tag">esperado: '+esc(q.expected)+' · prazo '+fd(q.due)+'</div></div>'+stSel('q',q)+'</div>'+qiHtml(q.id,oi)+'<div class="seg"><button data-a="qdue" data-id="'+esc(q.id)+'">Alterar prazo</button><button data-a="qar" data-id="'+esc(q.id)+'">Arquivar</button></div>'+
    al.filter(function(l){return l.to==='q'&&l.tid===q.id}).map(function(l){return ul(l,'meta: '+ttl(S.goals,l.fid))+actsOf(l.fid)+lkBox('act','goal',l.fid,acts,'Vincular atividade a esta meta')}).join('')+lkBox('goal','q',q.id,goals,'Vincular meta mensal')+'</div>'}).join(''):'<div class="tag">Nenhum trimestral ainda.</div>');
   r+='<div class="grow" style="margin:8px 0 0"><input id="qt'+id+'" maxlength="120" placeholder="Novo trimestral" aria-label="Título"><input id="qd'+id+'" type="date" aria-label="Prazo"><input class="f" id="qx'+id+'" maxlength="140" placeholder="Resultado esperado" aria-label="Resultado esperado"><button data-a="qadd" data-id="'+id+'">Adicionar trimestral</button></div>';
   if(OPENE===o.id){var ids={};ids[o.id]=1;b.qs.forEach(function(q){if(q.obj===o.id)ids[q.id]=1});
    r+='<div class="pan">'+(b.hist.filter(function(x){return ids[x.ref]}).reverse().map(function(x){return '<div class="tag">'+fd(x.at)+' · '+(x.kind==='q'?'trimestral':'anual')+' · '+esc(x.field)+(x.prev!==null&&x.prev!==undefined?': '+esc(x.prev)+' → ':': ')+esc(x.value)+(x.reason?' · '+esc(x.reason):'')+'</div>'}).join('')||'<div class="tag">Sem registros.</div>')+'</div>'}
   return r+'</li>'}).join('')+'</ul>':'<p class="empty">Cadastre um objetivo anual para começar a vincular trimestrais, metas e atividades.</p>';
  var arq=b.objs.length-os.length;
- h+='<div class="how">Sem vínculo estratégico: '+un.goals.length+' meta(s) mensal(is) e '+un.acts.length+' atividade(s). Isso é só informação, não é erro.'+(arq?' '+arq+' objetivo(s) arquivado(s) preservado(s).':'')+' Execução (ocorrências concluídas), progresso (metas e marcos) e resultado (medição do próprio objetivo) são medidas distintas: concluir atividades não comprova resultado, e percentuais de objetivos diferentes nunca são somados.</div>';
+ h+='<div class="how"><b>Carteira:</b> '+Object.keys(IND.portfolio.byStatus).map(function(k){return IND.portfolio.byStatus[k]+' '+(STL[k]||k)}).join(' · ')+(IND.unassoc.objsNoLinks.length?' · '+IND.unassoc.objsNoLinks.length+' objetivo(s) ativo(s) sem vínculos':'')+(IND.unassoc.qsNoGoals.length?' · '+IND.unassoc.qsNoGoals.length+' trimestral(is) sem metas':'')+'</div><div class="how">Sem vínculo estratégico: '+un.goals.length+' meta(s) mensal(is) e '+un.acts.length+' atividade(s). Isso é só informação, não é erro.'+(arq?' '+arq+' objetivo(s) arquivado(s) preservado(s).':'')+' Execução (ocorrências concluídas), progresso (metas e marcos) e resultado (medição do próprio objetivo) são medidas distintas: concluir atividades não comprova resultado, e percentuais de objetivos diferentes nunca são somados.</div>';
  $('viewE').innerHTML=h}
 function askWhy(m){var r=prompt(m);return r===null?null:r.trim()}
 function doE(fn){try{fn()}catch(x){warn(x.message);render();return}save();render()}
