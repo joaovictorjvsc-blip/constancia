@@ -627,5 +627,148 @@ t('44. [6] cadeias contraditórias são rejeitadas na importação sem tocar nos
   assert(C.validate(L).ok, 'registro antigo marcado legacy (cadeia que não pôde ser reconstruída) é aceito e preservado');
 });
 
+
+/* ---------------- Recuperação de dados originais inválidos e limites alinhados ---------------- */
+const ORIG = '{"v":3,"acts":"x","marcador":"ORIGINAL-INVALIDO"}';
+const recIO = (f, orig) => { const io = memIO({ failPut: k => (f.bak && k.startsWith('constancia-bak-')) || (f.main && k === 'constancia-v3') }); io.m['constancia-v3'] = orig === undefined ? ORIG : orig; return io; };
+const baks = io => Object.keys(io.m).filter(k => k.startsWith('constancia-bak-'));
+const arquivoNovo = () => { const N = C.create(); C.addAct(N, { title: 'Importada', kind: 'habit' }, D(0)); return C.toJSON(N); };
+
+t('45. [rec-1] dados inválidos com backup inicial bem-sucedido', () => {
+  const f = { bak: false, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  assert.deepStrictEqual([r.code, r.backup, st.locked], ['invalid', true, true]);
+  assert.strictEqual(st.recovery.raw, ORIG, 'referência dos dados originais guardada');
+  assert.strictEqual(baks(io).length, 1); assert.strictEqual(io.m[baks(io)[0]], ORIG, 'backup idêntico ao original');
+  assert.strictEqual(io.m['constancia-v3'], ORIG, 'original intacto'); assert.strictEqual(r.S.acts.length, 0);
+});
+
+t('46. [rec-2] dados inválidos com backup inicial malsucedido', () => {
+  const f = { bak: true, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  assert.deepStrictEqual([r.code, r.backup, st.locked], ['invalid', false, true]);
+  assert.strictEqual(baks(io).length, 0); assert.strictEqual(io.m['constancia-v3'], ORIG);
+  assert.strictEqual(st.recovery.raw, ORIG, 'a referência existe mesmo sem backup'); assert(/NÃO foi possível guardar/.test(r.msg));
+  assert.strictEqual(st.commit(r.S).ok, false, 'gravação segue bloqueada');
+});
+
+t('47. [rec-3] tentativa de importação após falha de backup (sem espaço)', () => {
+  const f = { bak: true, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  const imp = st.importText(arquivoNovo(), r.S, 'import');
+  assert.strictEqual(imp.ok, false); assert.strictEqual(imp.code, 'backup-failed'); assert(/originais/.test(imp.error));
+  assert.strictEqual(io.m['constancia-v3'], ORIG, 'dados originais intactos'); assert.strictEqual(baks(io).length, 0);
+  assert.strictEqual(st.recovery.raw, ORIG, 'referência mantida'); assert.strictEqual(st.locked, true);
+});
+
+t('48. [rec-4] importação após liberar espaço, sem recarregar, faz backup do ORIGINAL e não do estado vazio', () => {
+  const f = { bak: true, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  f.bak = false;                                   // espaço liberado; a página não foi recarregada
+  const vazio = C.toJSON(r.S), imp = st.importText(arquivoNovo(), r.S, 'import');
+  assert(imp.ok, JSON.stringify(imp));
+  assert(baks(io).some(k => io.m[k] === ORIG), 'existe backup com o conteúdo original, byte a byte');
+  assert(!baks(io).some(k => io.m[k] === vazio), 'nenhum backup guarda o estado vazio da memória');
+  assert.notStrictEqual(io.m['constancia-v3'], ORIG); assert.strictEqual(io.m['constancia-v3'], C.toJSON(imp.state));
+  assert.strictEqual(st.recovery, null, 'referência limpa só após a conclusão'); assert.strictEqual(st.locked, false);
+  assert(st.commit(imp.state).ok, 'gravações normais voltam a funcionar');
+});
+
+t('49. [rec-5] falha no segundo backup (na importação)', () => {
+  const f = { bak: false, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  assert.strictEqual(baks(io).length, 1); f.bak = true;
+  const imp = st.importText(arquivoNovo(), r.S, 'import');
+  assert.deepStrictEqual([imp.ok, imp.code], [false, 'backup-failed']);
+  assert.strictEqual(io.m['constancia-v3'], ORIG); assert(baks(io).some(k => io.m[k] === ORIG), 'o primeiro backup continua lá');
+  assert.strictEqual(st.recovery.raw, ORIG); assert.strictEqual(st.locked, true);
+});
+
+t('50. [rec-6] importação concluída: conteúdo original comprovadamente preservado', () => {
+  const f = { bak: false, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load();
+  const imp = st.importText(arquivoNovo(), r.S, 'Dados importados de arquivo'); assert(imp.ok);
+  const prova = baks(io).filter(k => io.m[k] === ORIG);
+  assert(prova.length >= 1, 'backup idêntico ao original'); assert.throws(() => JSON.parse(io.m[prova[0]]).acts.map(x => x), 'o backup guarda o dado inválido como estava (não foi "consertado")');
+  assert(!Object.values(io.m).some(v => typeof v === 'string' && v.includes('ORIGINAL-INVALIDO') && v !== ORIG), 'sem cópias adulteradas');
+  assert.strictEqual(imp.state.log[0].m, 'Dados importados de arquivo');
+  const imp2 = st.importText(arquivoNovo(), imp.state, 'outra'); assert(imp2.ok);        // importação normal seguinte
+  assert(baks(io).length <= 3 && baks(io).some(k => io.m[k] === ORIG), 'o original segue preservado após nova importação');
+  assert(baks(io).some(k => io.m[k] === C.toJSON(imp.state)), 'e a importação normal guarda o estado atual (não vazio)');
+});
+
+t('51. [rec-7] falha na gravação final: dados anteriores preservados e recuperação mantida', () => {
+  const f = { bak: false, main: false }, io = recIO(f), st = C.makeStore(io), r = st.load(); f.main = true;
+  const imp = st.importText(arquivoNovo(), r.S, 'import');
+  assert.deepStrictEqual([imp.ok, imp.code], [false, 'write-failed']);
+  assert.strictEqual(io.m['constancia-v3'], ORIG, 'dados anteriores intactos'); assert(baks(io).some(k => io.m[k] === ORIG), 'backup do original existe');
+  assert.strictEqual(st.recovery.raw, ORIG, 'referência não foi limpa'); assert.strictEqual(st.locked, true);
+  f.main = false; assert(st.importText(arquivoNovo(), r.S, 'import').ok, 'nova tentativa funciona');
+});
+
+t('52. [rec] integridade do backup: cópia truncada cancela a importação; original alterado por outra aba também é guardado', () => {
+  const m = { 'constancia-v3': ORIG }, io = { get: k => (k in m ? m[k] : null), put: (k, v) => { m[k] = (m.__trunc && k.startsWith('constancia-bak-')) ? v.slice(0, 7) : v; return true; }, remove: k => { delete m[k]; }, keys: () => Object.keys(m) };
+  const st = C.makeStore(io), r = st.load(); m.__trunc = true;
+  const imp = st.importText(arquivoNovo(), r.S, 'x'); assert.deepStrictEqual([imp.ok, imp.code], [false, 'backup-failed']); assert.strictEqual(m['constancia-v3'], ORIG);
+  m.__trunc = false; const OUTRO = '{"v":3,"acts":[1],"outra-aba":true}'; m['constancia-v3'] = OUTRO;
+  assert(st.importText(arquivoNovo(), r.S, 'x').ok);
+  const guardados = Object.keys(m).filter(k => k.startsWith('constancia-bak-')).map(k => m[k]);
+  assert(guardados.includes(ORIG) && guardados.includes(OUTRO), 'tanto o original da carga quanto a versão alterada depois foram guardados');
+});
+
+t('53. [rec] dados antigos (chaves v1/v2) nunca são tocados pela importação', () => {
+  const f = { bak: true, main: false }, io = memIO({ failPut: k => f.bak && k.startsWith('constancia-bak-') }), VELHO = '{"v":2,"acts":"lixo"}';
+  io.m['constancia-v2'] = VELHO; const st = C.makeStore(io), r = st.load();
+  assert.strictEqual(r.code, 'backup-failed'); assert.strictEqual(io.m['constancia-v2'], VELHO); f.bak = false;
+  assert(st.importText(arquivoNovo(), r.S, 'x').ok); assert.strictEqual(io.m['constancia-v2'], VELHO);
+});
+
+t('54. [limites] operações rejeitam, com o nome do campo, o que a validação rejeitaria — sem alterar nada', () => {
+  const S = mk(), g = C.addMonthGoal(S, { title: 'g', target: 10, unit: 'u' }, D(0)), r2 = C.addMonthGoal(S, { title: 'r', target: 5, inv: true }, D(0));
+  const tk = C.addAct(S, { title: 'tarefa', kind: 'task' }, D(0)); C.changeTarget(S, g.id, 11, 'primeira', D(0));
+  const casos = [
+    ['Alvo', () => C.addMonthGoal(S, { title: 'x', target: 1e12 + 1 }, D(0))], ['Alvo', () => C.addMonthGoal(S, { title: 'x', target: '1e400' }, D(0))],
+    ['Alvo', () => C.addMonthGoal(S, { title: 'x', target: -1, inv: true, base: 1 }, D(0))], ['Alvo', () => C.addMonthGoal(S, { title: 'x', target: '  ' }, D(0))],
+    ['Valor inicial', () => C.addMonthGoal(S, { title: 'x', target: 0, inv: true, base: 1e12 + 1 }, D(0))], ['Valor inicial', () => C.addMonthGoal(S, { title: 'x', target: 0, inv: true, base: -5 }, D(0))],
+    ['Valor inicial', () => C.setBase(S, r2.id, 1e12 + 1, D(0))], ['Valor inicial', () => C.setBase(S, r2.id, 0, D(0))],
+    ['Título da meta', () => C.addMonthGoal(S, { title: 'a'.repeat(201), target: 1 }, D(0))], ['Unidade', () => C.addMonthGoal(S, { title: 'x', target: 1, unit: 'u'.repeat(21) }, D(0))],
+    ['Valor da medição', () => C.recordMeasure(S, g.id, 1e12 + 1, D(0), '')], ['Valor da medição', () => C.recordMeasure(S, g.id, -1e12 - 1, D(0), '')],
+    ['Valor da medição', () => C.recordMeasure(S, g.id, 'abc', D(0), '')], ['Observação', () => C.recordMeasure(S, g.id, 1, D(0), 'n'.repeat(301))],
+    ['Novo alvo', () => C.changeTarget(S, g.id, 1e12 + 1, 'r', D(0))], ['Novo alvo', () => C.changeTarget(S, g.id, -1, 'r', D(0))],
+    ['Justificativa', () => C.changeTarget(S, g.id, 20, 'j'.repeat(301), D(0))],
+    ['Data da alteração', () => C.changeTarget(S, g.id, 30, 'ok', D(-3))],
+    ['Minutos estimados', () => C.addAct(S, { title: 'x', kind: 'habit', min: 1441 }, D(0))], ['Minutos estimados', () => C.addAct(S, { title: 'x', kind: 'habit', min: -1 }, D(0))],
+    ['Título', () => C.addAct(S, { title: 't'.repeat(201), kind: 'habit' }, D(0))], ['Setor', () => C.addAct(S, { title: 'x', kind: 'habit', sec: 's'.repeat(61) }, D(0))],
+    ['Prioridade', () => C.addAct(S, { title: 'x', kind: 'habit', pri: 7 }, D(0))],
+    ['Justificativa', () => C.setStatus(S, tk.id, 'partial', 'n'.repeat(301), D(0))]
+  ];
+  const antes = C.toJSON(S);
+  casos.forEach(([campo, fn]) => { assert.throws(fn, e => e.message.includes(campo), 'mensagem deve citar o campo ' + campo); assert.strictEqual(C.toJSON(S), antes, 'nada mudou: ' + campo); });
+  const L = mk(), lg = C.addMonthGoal(L, { title: 't'.repeat(200), target: 1e12, unit: 'u'.repeat(20), sec: 's'.repeat(60) }, D(0));
+  C.recordMeasure(L, lg.id, 1e12, D(0), 'n'.repeat(300)); C.recordMeasure(L, lg.id, -1e12, D(1), ''); C.changeTarget(L, lg.id, 5, 'j'.repeat(300), D(1));
+  const rg = C.addMonthGoal(L, { title: 'r', target: 0, inv: true, base: 1e12 }, D(0)); const a = C.addAct(L, { title: 'a'.repeat(200), kind: 'task', min: 1440, pri: 2, sec: 's'.repeat(60) }, D(0));
+  assert(C.setStatus(L, a.id, 'partial', 'n'.repeat(300), D(0))); assert(rg.base.value === 1e12);
+  assert(C.validate(L).ok, 'os valores nos limites exatos são aceitos e persistíveis: ' + C.validate(L).errors.join('; '));
+});
+
+t('55. [limites] nenhuma operação aceita gera estado que a validação rejeite (fuzz com valores extremos)', () => {
+  let aceitas = 0, rejeitadas = 0;
+  const pool = [0, 1, -1, 5, 1.5, 100, 1e12, 1e12 + 1, -1e12, -1e12 - 1, 1e13, '', ' ', 'abc', '1e400', '7', NaN, Infinity, null, undefined, true];
+  const txt = [0, 1, 20, 21, 60, 61, 200, 201, 300, 301];
+  for (let seed = 1; seed <= 40; seed++) {
+    let x = seed * 40503 % 4294967296; const rnd = n => { x = (x * 1664525 + 1013904223) % 4294967296; return Math.floor(x / 4294967296 * n); };
+    const pick = () => pool[rnd(pool.length)], len = () => 'x'.repeat(txt[rnd(txt.length)]), S = mk();
+    for (let step = 0; step < 100; step++) {
+      const g = S.goals.length ? S.goals[rnd(S.goals.length)] : null, a = S.acts.length ? S.acts[rnd(S.acts.length)] : null, op = rnd(7);
+      try {
+        if (op === 0) C.addAct(S, { title: len() || 'a', kind: rnd(2) ? 'task' : 'habit', min: pick(), pri: rnd(5), sec: len() }, D(0));
+        else if (op === 1) C.addMonthGoal(S, { title: len() || 'g', target: pick(), inv: !!rnd(2), base: pick(), unit: len(), sec: len() }, D(0));
+        else if (op === 2 && g) C.recordMeasure(S, g.id, pick(), C.add(D(0), rnd(6)), len());
+        else if (op === 3 && g) C.changeTarget(S, g.id, pick(), len() || 'r', C.add(D(0), rnd(6)));
+        else if (op === 4 && g) C.setBase(S, g.id, pick(), D(0));
+        else if (op === 5 && a) C.setStatus(S, a.id, ['done', 'partial', 'cancelled'][rnd(3)], len(), D(0));
+        else continue;
+        aceitas++;
+      } catch (e) { rejeitadas++; assert(typeof e.message === 'string' && e.message.length > 3); }
+      const v = C.validate(S); assert(v.ok, `semente ${seed}, passo ${step}, op ${op}: ${v.errors.join(' | ')}`);
+    }
+  }
+  assert(aceitas > 300 && rejeitadas > 300, `ambos os caminhos exercitados (aceitas ${aceitas}, rejeitadas ${rejeitadas})`);
+});
+
 console.log(`\n${ok} aprovados, ${fail} reprovados`);
 process.exit(fail ? 1 : 0);

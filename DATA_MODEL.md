@@ -31,6 +31,27 @@ Em todas as migrações e importações, `normalize` marca como `legacy` (sem al
 
 Da v1: adiamentos antigos não tinham vínculo e não são trazidos. Da v2: eventos são reconstruídos a partir das ocorrências adiadas, e `cap` vira disponibilidade igual em todos os dias.
 
+## Recuperação de dados originais inválidos
+
+Quando `Store.load` encontra dados inválidos na chave `constancia-v3`, o app bloqueia a gravação, trabalha com um estado vazio só na memória e guarda uma **referência** (`Store.recovery`) ao conteúdo original exato. Antes de qualquer importação que vá substituir esses dados, o app guarda e confere, byte a byte, uma cópia desse conteúdo original (nunca do estado vazio da memória). Se o conteúdo no armazenamento tiver mudado depois da carga (outra aba), a versão alterada também é guardada. Se qualquer cópia falhar, a importação é cancelada e o original fica intacto. A referência só é limpa depois que a importação conclui. Dados em chaves antigas (`constancia-v1`, `constancia-v2`) nunca são alterados.
+
+Os backups (`constancia-bak-*`) são rotativos: ficam os 3 mais recentes, e o recém-gravado nunca é removido. Quem precisa guardar uma cópia permanente deve usar Exportar.
+
+## Limites aceitos (os mesmos em `validate` e nas operações de criação e alteração)
+
+| Campo | Limite |
+|---|---|
+| Alvo, novo alvo | 0 a 1.000.000.000.000 (maior é melhor: > 0) |
+| Valor inicial | > 0 e até 1.000.000.000.000 |
+| Valor da medição | ±1.000.000.000.000 |
+| Título (atividade/meta) | obrigatório, até 200 caracteres |
+| Unidade / Setor | até 20 / 60 caracteres |
+| Justificativa / Observação | até 300 caracteres |
+| Minutos estimados | 0 a 1440 |
+| Data de alteração de alvo | não anterior à última alteração |
+
+As operações (`addAct`, `addMonthGoal`, `recordMeasure`, `changeTarget`, `setBase`, `setStatus`) rejeitam, com mensagem que cita o campo, o que a validação rejeitaria na gravação, e não alteram nada ao rejeitar.
+
 ## Pronto para pastas
 
 O bloco `/* CORE:BEGIN */ … /* CORE:END */` pode virar `js/core.js` sem edição (exporta com `module.exports` quando existe). A lógica de persistência está em `Core.makeStore(io)`, com adaptador injetado (no app, o `localStorage`; nos testes, um armazenamento falso). Trocar por IndexedDB muda só o adaptador.

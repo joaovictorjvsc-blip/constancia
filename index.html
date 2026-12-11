@@ -111,13 +111,26 @@ function diff(a,b){var p=a.split('-'),q=b.split('-');return Math.round((Date.UTC
 function isDate(s){return typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ds(new Date(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8)))===s}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
+/* ---------- limites (os mesmos de validate) e leitura de campos ---------- */
+var LIM=1e12;
+function fnum(v,label,lo,hi){
+ if(v===''||v===null||v===undefined||(typeof v!=='number'&&typeof v!=='string')||(typeof v==='string'&&!v.trim())||!isFinite(+v))throw new Error(label+': informe um número válido.');
+ var x=+v;if(x<lo||x>hi)throw new Error(label+': deve estar entre '+lo+' e '+hi+'.');return x}
+function ftext(v,label,max,req){
+ var t=String(v===undefined||v===null?'':v).trim();
+ if(req&&!t)throw new Error(label+': campo obrigatório.');
+ if(t.length>max)throw new Error(label+': no máximo '+max+' caracteres.');return t}
+
 /* ---------- modelo ---------- */
 function create(){return{v:V,acts:[],occ:{},events:[],goals:[],meas:[],log:[],cfg:{th:70,minSample:10,margin:80,avail:[480,480,480,480,480,480,480]}}}
 function log(S,m){S.log.unshift({t:Date.now(),m:m});if(S.log.length>500)S.log.length=500}
 function find(S,id){return S.acts.filter(function(a){return a.id===id})[0]}
 function addAct(S,o,today){
- var a={id:uid(),title:String(o.title||'').trim(),kind:o.kind==='task'?'task':'habit',pri:+o.pri||0,sec:o.sec||'',min:Math.max(0,+o.min||0),start:today,arch:null};
- if(!a.title)throw new Error('título vazio');
+ var title=ftext(o.title,'Título',200,true),sec=ftext(o.sec,'Setor',60,false);
+ var min=(o.min===undefined||o.min===null||o.min==='')?0:fnum(o.min,'Minutos estimados',0,1440);
+ var pri=(o.pri===undefined||o.pri===null||o.pri==='')?0:+o.pri;
+ if([0,1,2].indexOf(pri)<0)throw new Error('Prioridade: use 0, 1 ou 2.');
+ var a={id:uid(),title:title,kind:o.kind==='task'?'task':'habit',pri:pri,sec:sec,min:min,start:today,arch:null};
  if(a.kind==='habit')a.freq=[{from:today,days:[0,1,2,3,4,5,6]}];else a.date=today;
  S.acts.push(a);log(S,'Criou '+(a.kind==='habit'?'hábito':'tarefa')+' “'+a.title+'”');return a}
 function archive(S,id,today){var a=find(S,id);if(!a||a.arch)return false;a.arch=today;log(S,'Arquivou “'+a.title+'”');return true}
@@ -143,6 +156,7 @@ function postpone(S,a,from,to,reason){
 function undoPostpone(S,a,from){S.events=S.events.filter(function(e){return !(e.act===a.id&&e.from===from)});a.date=from}
 function setStatus(S,id,s,note,today,to){
  var a=find(S,id);if(!a||(s!=='pending'&&STS.indexOf(s)<0))return false;
+ note=ftext(note,'Justificativa',300,false);
  if(a.kind==='task'&&a.date<today&&!S.occ[a.id+'|'+a.date])postpone(S,a,a.date,today,'movida para hoje');
  var k=a.id+'|'+today,o=S.occ[k];
  if(o&&o.st==='postponed'&&a.kind==='task')undoPostpone(S,a,today);
@@ -210,39 +224,41 @@ function progress(g){
  return null}
 function monthGoal(S,id){return S.goals.filter(function(x){return x.id===id&&x.scope==='month'})[0]}
 function recordMeasure(S,id,value,date,note){
- var g=monthGoal(S,id);if(!g)throw new Error('meta inexistente');
- if((typeof value!=='number'&&typeof value!=='string')||value===''||!isFinite(+value))throw new Error('valor inválido');
- if(!isDate(date))throw new Error('data inválida');
+ var g=monthGoal(S,id);if(!g)throw new Error('Meta inexistente.');
+ var v=fnum(value,'Valor da medição',-LIM,LIM),nt=ftext(note,'Observação',300,false);
+ if(!isDate(date))throw new Error('Data da medição inválida.');
  if(S.meas.some(function(m){return m.goal===id&&m.at===date}))throw new Error('Já existe uma medição desta meta nessa data. Ela não é substituída.');
  var h=history(S,id).filter(function(x){return x.at<=date});
- var m={id:uid(),goal:id,at:date,prev:h.length?h[h.length-1].value:null,value:+value,unit:g.unit||'',note:note||'',ts:Date.now()};
+ var m={id:uid(),goal:id,at:date,prev:h.length?h[h.length-1].value:null,value:v,unit:g.unit||'',note:nt,ts:Date.now()};
  S.meas.push(m);var all=sortedMeas(S,id);g.actual=all[all.length-1].value;
  log(S,'Meta “'+g.title+'”: '+(m.prev===null?'primeira medição ':'de '+m.prev+' para ')+m.value);return m}
 function addMonthGoal(S,o,today){
- var t=+o.target,inv=!!o.inv,title=String(o.title||'').trim();
- if(!title)throw new Error('Informe o título da meta.');
- if(o.target===''||o.target===null||o.target===undefined||!isFinite(t)||t<0)throw new Error('Alvo inválido.');
+ var title=ftext(o.title,'Título da meta',200,true),unit=ftext(o.unit,'Unidade',20,false),sec=ftext(o.sec,'Setor',60,false),inv=!!o.inv;
+ var t=fnum(o.target,'Alvo',0,LIM);
  if(!inv&&t===0)throw new Error('Para “maior é melhor”, o alvo precisa ser maior que zero.');
- var g={id:uid(),scope:'month',title:title,period:today.slice(0,7),target:t,actual:null,unit:String(o.unit||'').trim(),inv:inv,sec:o.sec||''};
+ var g={id:uid(),scope:'month',title:title,period:today.slice(0,7),target:t,actual:null,unit:unit,inv:inv,sec:sec};
  var hasBase=!(o.base===undefined||o.base===null||o.base==='');
- if(inv&&hasBase){var b=+o.base;if(!isFinite(b)||b<=0)throw new Error('Valor inicial inválido.');g.base={value:b,at:today}}
+ if(inv&&hasBase){var b=fnum(o.base,'Valor inicial',0,LIM);if(!(b>0))throw new Error('Valor inicial: deve ser maior que zero.');g.base={value:b,at:today}}
  else if(inv&&t===0)throw new Error('Informe o valor inicial: é a referência do progresso de uma meta que vai até zero.');
  S.goals.push(g);log(S,'Criou meta “'+title+'”');return g}
 function setBase(S,id,value,date){
  var g=monthGoal(S,id);if(!g||!g.inv)throw new Error('Só metas de redução têm valor inicial.');
  if(g.base)throw new Error('O valor inicial já foi definido e é preservado.');
- var b=+value;if(value===''||value===null||!isFinite(b)||b<=0)throw new Error('Valor inicial inválido.');
+ var b=fnum(value,'Valor inicial',0,LIM);if(!(b>0))throw new Error('Valor inicial: deve ser maior que zero.');
  if(!isDate(date))throw new Error('Data inválida.');
  g.base={value:b,at:date};log(S,'Meta “'+g.title+'”: valor inicial definido em '+b);return g}
 function changeTarget(S,id,value,reason,date){
- var g=monthGoal(S,id);
- if(!g||value===''||value===null||value===undefined||!isFinite(+value)||+value<0||(!g.inv&&+value===0))throw new Error('Alvo inválido.');
- if(typeof reason!=='string'||!reason.trim())throw new Error('Informe a justificativa da mudança de alvo.');
+ var g=monthGoal(S,id);if(!g)throw new Error('Meta inexistente.');
+ var v=fnum(value,'Novo alvo',0,LIM);
+ if(!g.inv&&v===0)throw new Error('Novo alvo: para “maior é melhor” deve ser maior que zero.');
+ var why=ftext(reason,'Justificativa',300,false);if(!why)throw new Error('Informe a justificativa da mudança de alvo.');
  if(!isDate(date))throw new Error('Data inválida.');
- if(+value===+g.target)throw new Error('O alvo já tem esse valor.');
- if(g.inv&&+value===0&&!g.base)throw new Error('Defina o valor inicial da meta antes de usar alvo 0.');
- g.targetHist=g.targetHist||[];g.targetHist.push({at:date,prev:g.target,value:+value,reason:reason.trim()});
- g.target=+value;log(S,'Meta “'+g.title+'”: alvo de '+g.targetHist[g.targetHist.length-1].prev+' para '+g.target);return g}
+ if(v===+g.target)throw new Error('O alvo já tem esse valor.');
+ var lh=g.targetHist&&g.targetHist.length?g.targetHist[g.targetHist.length-1].at:null;
+ if(lh&&date<lh)throw new Error('Data da alteração: não pode ser anterior à última alteração de alvo ('+lh+').');
+ if(g.inv&&v===0&&!g.base)throw new Error('Defina o valor inicial da meta antes de usar alvo 0.');
+ g.targetHist=g.targetHist||[];g.targetHist.push({at:date,prev:g.target,value:v,reason:why});
+ g.target=v;log(S,'Meta “'+g.title+'”: alvo de '+g.targetHist[g.targetHist.length-1].prev+' para '+g.target);return g}
 
 /* ---------- histórico de adiamentos ---------- */
 function postponeInfo(S,a){
@@ -402,11 +418,12 @@ function fromJSON(str){try{return migrate(JSON.parse(str))}catch(x){return{ok:fa
    io = {get(k), put(k,v)->boolean, remove(k), keys()}. A interface fornece o localStorage; os testes, um io falso. */
 function makeStore(io){
  var K='constancia-v3',OLD=['constancia-v2','constancia-v1'],P='constancia-bak-';
- var st={K:K,locked:false,good:null,
+ var st={K:K,locked:false,good:null,recovery:null,
   write:function(k,v){try{return io.put(k,v)===true&&io.get(k)===v}catch(e){return false}},
   backup:function(tag,raw){
-   if(!st.write(P+Date.now()+'-'+tag,raw))return false;
-   try{var ks=io.keys().filter(function(x){return x.indexOf(P)===0}).sort();while(ks.length>3)io.remove(ks.shift())}catch(e){}return true},
+   var key=P+Date.now()+'-'+tag;
+   if(!st.write(key,raw))return false;
+   try{var ks=io.keys().filter(function(x){return x.indexOf(P)===0&&x!==key}).sort();while(ks.length>2)io.remove(ks.shift())}catch(e){}return true},
   error:null,
   save:function(S){
    st.error=null;
@@ -424,10 +441,10 @@ function makeStore(io){
    return{ok:false,state:st.good?JSON.parse(st.good):S,error:st.error}},
   load:function(){var r=st.loadState();st.good=toJSON(r.S);return r},
   loadState:function(){
-   var raw=io.get(K),res;
+   st.recovery=null;var raw=io.get(K),res;
    if(raw){res=fromJSON(raw);
     if(res.ok)return{S:res.state,msg:res.warnings.length?'Avisos: '+res.warnings.join('; '):''};
-    st.locked=true;var bk=st.backup('invalido',raw),why='Os dados salvos não passaram na validação ('+res.errors.slice(0,3).join('; ')+'). ';
+    st.locked=true;st.recovery={key:K,raw:raw};var bk=st.backup('invalido',raw),why='Os dados salvos não passaram na validação ('+res.errors.slice(0,3).join('; ')+'). ';
     return{S:create(),code:'invalid',backup:bk,msg:bk?why+'Nada foi sobrescrito e uma cópia foi guardada. Importe um backup na aba Métrica.':why+'Nada foi sobrescrito, mas NÃO foi possível guardar uma cópia adicional (armazenamento cheio?). Os dados originais continuam intactos; libere espaço e recarregue.'}}
    for(var i=0;i<OLD.length;i++){var o=io.get(OLD[i]);if(!o)continue;
     if(!st.backup('antes-migrar-'+OLD[i],o)){st.locked=true;return{S:create(),code:'backup-failed',msg:'Migração cancelada: não foi possível guardar a cópia de segurança. Nada foi alterado.'}}
@@ -440,14 +457,20 @@ function makeStore(io){
   importText:function(text,S,logMsg){
    var r=fromJSON(text);
    if(!r.ok)return{ok:false,code:'invalid-file',error:'Arquivo inválido: '+r.errors.slice(0,3).join('; ')};
-   if(!st.backup('antes-importar',toJSON(S)))return{ok:false,code:'backup-failed',error:'Importação cancelada: não foi possível guardar a cópia de segurança dos dados atuais. Nada foi alterado.'};
+   if(st.recovery){
+    /* Dados originais inválidos ainda estão no armazenamento: são eles que serão substituídos, não o estado vazio da memória. */
+    var keep=[st.recovery.raw],cur=io.get(K);
+    if(cur!==null&&cur!==st.recovery.raw)keep.push(cur);
+    for(var i=0;i<keep.length;i++)if(!st.backup(i?'original-alterado':'original-invalido',keep[i]))
+     return{ok:false,code:'backup-failed',error:'Importação cancelada: não foi possível guardar a cópia dos dados originais que ainda estão no armazenamento. Nada foi alterado e os dados originais continuam intactos.'}}
+   else if(!st.backup('antes-importar',toJSON(S)))return{ok:false,code:'backup-failed',error:'Importação cancelada: não foi possível guardar a cópia de segurança dos dados atuais. Nada foi alterado.'};
    if(logMsg)log(r.state,logMsg);
    var v=validate(r.state);if(!v.ok)return{ok:false,code:'invalid-file',error:'Arquivo inválido: '+v.errors.slice(0,3).join('; ')};
    var prev=io.get(K),was=st.locked;st.locked=false;
    if(!st.write(K,toJSON(r.state))){
     st.locked=was;if(prev!==null&&io.get(K)!==prev){try{io.put(K,prev)}catch(e){}}
     return{ok:false,code:'write-failed',error:'Importação não concluída: falha ao gravar o novo estado. Os dados anteriores foram mantidos e a cópia de segurança foi guardada.'}}
-   st.good=toJSON(r.state);
+   st.good=toJSON(r.state);st.recovery=null;
    return{ok:true,state:r.state,warnings:r.warnings}}};
  return st}
 
@@ -459,7 +482,7 @@ return{V:V,ds:ds,add:add,wd:wd,diff:diff,isDate:isDate,uid:uid,esc:esc,create:cr
 })();
 if(typeof module!=='undefined')module.exports=Core;
 /* CORE:END */
-</script>
+
 <script>
 (function(){
 var S;
@@ -495,7 +518,7 @@ function find(id){return Core.find(S,id)}
 function el(a,d){return Core.eligible(S,a,d)}
 function st(a,d){return Core.status(S,a,d)}
 function day(d){return Core.day(S,d)}
-function setSt(id,s,note){Core.setStatus(S,id,s,note,T);save();render()}
+function setSt(id,s,note){try{Core.setStatus(S,id,s,note,T)}catch(x){warn(x.message);return}save();render()}
 function chipDays(a){var f=null;a.freq.forEach(function(x){if(x.from<=T)f=x});return f?f.days:[0,1,2,3,4,5,6]}
 function row(a,late){
  var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
@@ -591,7 +614,7 @@ function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;
 Object.keys(TABS).forEach(function(t){$(t).onclick=function(){tab(t)}});
 function addAct(){
  var v=$('title').value.trim();if(!v)return;
- Core.addAct(S,{title:v,kind:$('kind').value,pri:$('pri').value,sec:$('sec').value,min:$('min').value},T);$('title').value='';save();render()}
+ try{Core.addAct(S,{title:v,kind:$('kind').value,pri:$('pri').value,sec:$('sec').value,min:$('min').value},T)}catch(x){warn(x.message);return}$('title').value='';save();render()}
 $('addBtn').onclick=addAct;$('title').onkeydown=function(e){if(e.key==='Enter')addAct()};
 $('sec').innerHTML='<option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('');
 $('lists').onclick=function(e){
