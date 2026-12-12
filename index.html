@@ -149,7 +149,7 @@ label.tag{display:grid;gap:4px}
 <div class="add" id="addForm" hidden>
 <input class="f" id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
 <select id="kind" aria-label="Tipo"><option value="habit">Hábito</option><option value="task">Tarefa de hoje</option></select>
-<select id="pri" aria-label="Prioridade"><option value="0">Normal</option><option value="1">Importante</option><option value="2">Urgente</option></select>
+<select id="pri" aria-label="Prioridade"><option value="0">C · complementar</option><option value="1">B · intermediária</option><option value="2">A · alta</option></select>
 <select id="sec" aria-label="Setor"></select>
 <input id="min" type="number" min="0" max="600" value="15" aria-label="Minutos estimados">
 <button class="go" id="addBtn">Adicionar</button>
@@ -735,7 +735,7 @@ function row(a,late){
  var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
  var pi=a.kind==='task'?Core.postponeInfo(S,a):null;
  var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
- var tag=(a.pri==2?'urgente · ':a.pri==1?'importante · ':'')+(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
+ var tag=(a.pri==2?'A · ':a.pri==1?'B · ':'')+(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
  var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">Opções</button></div>';
  if(OPEN===a.id){
   var bs=[['partial','Parcial']];if(a.kind==='task')bs.push(['postponed','Adiar']);bs.push(['cancelled','Cancelar']);if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
@@ -814,7 +814,7 @@ function renderM(){
  $('viewM').innerHTML='<div class="score"><div class="big">'+(te.v===null?'—':te.v+'%')+'</div><p>'+(te.b?te.a+' de '+te.b+' ocorrências concluídas nos últimos 7 dias':'Sem ocorrências planejadas nos últimos 7 dias')+(rp.te.v!==null?' (antes: '+rp.te.v+'%)':'')+(te.low&&te.b?' · amostra pequena':'')+'</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
  '<div class="stats"><div class="stat"><b>'+sk.planned+'</b><small>dias planejados seguidos acima de '+S.cfg.th+'% ('+sk.calendar+' dias corridos)</small></div><div class="stat"><b>'+(rc.ir.v===null?'—':rc.ir.v+'%')+'</b><small>regularidade: '+rc.ir.a+' de '+rc.ir.b+' dias'+(rc.ir.low&&rc.ir.b?' · amostra pequena':'')+'</small></div><div class="stat"><b>'+w.ra+'</b><small>compromissos adiados de '+w.rt+' em 7 dias'+(rc.ta.v!==null?' ('+rc.ta.v+'%)':' · sem dados')+'</small></div><div class="stat"><b>'+(best!==null?DN[best]:'–')+'</b><small>dia mais forte (28 dias, mín. 5 itens)</small></div></div>'+
  trendHtml()+ins.map(function(t){return '<div class="insight">'+t+'</div>'}).join('')+
- (sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
+ (function(){var x=teA(28);return '<h2 class="sec">Prioridade A (28 dias)</h2><div class="insight">'+(x.b?x.a+' de '+x.b+' atividades A concluídas'+(x.v!==null?' · TE_A '+x.v+'%':' · dados insuficientes para percentual (mínimo 10)'):'Nenhuma atividade de prioridade A planejada no período.')+'</div>'})()+(sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
  (pl?'<h2 class="sec">Adiamentos (28 dias)</h2><div class="insight">'+pl+'</div>':'')+
  '<p class="how">Taxa = concluídas ÷ planejadas elegíveis. Cancelamentos, descansos e ocorrências adiadas saem da conta; o adiamento conta uma vez por compromisso. Parcial não conta como concluída. Dia consistente = taxa do dia igual ou acima do limite. Definições completas em METRICS.md.</p>'+
  '<h2 class="sec">Ajustes e dados</h2><div class="grow"><label class="tag">Limite de consistência (%)<input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'"></label><label class="tag">Margem de segurança (%)<input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'"></label></div>'+
@@ -844,7 +844,7 @@ function renderE(){
  var b=Y.box(S),goals=S.goals.filter(function(g){return g.scope==='month'&&!g.arch}),acts=S.acts.filter(function(a){return !a.arch}),al=b.links.filter(function(l){return !l.off});
  function ul(l,t){return '<div class="rw tag"><span style="flex:1">'+esc(t)+'</span><button class="ico" data-a="ul" data-id="'+esc(l.id)+'">Desvincular</button></div>'}
  function actsOf(goalId){return al.filter(function(l){return l.to==='goal'&&l.tid===goalId}).map(function(l){return ul(l,'↳ atividade: '+ttl(S.acts,l.fid))}).join('')}
- var IND=Y.indicators(S,T),un=Y.unlinked(S),h='<h2 class="sec" style="margin-top:0">Objetivos estratégicos</h2><details class="newd"><summary>+ Novo objetivo anual</summary><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div></details>';
+ var IND=Y.indicators(S,T),un=Y.unlinked(S),h=painelHtml()+'<h2 class="sec">Objetivos estratégicos</h2><details class="newd"><summary>+ Novo objetivo anual</summary><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div></details>';
  var os=b.objs.filter(function(o){return !o.arch});
  h+=os.length?'<ul>'+os.map(function(o){
   var oi=IND.objs.filter(function(x){return x.id===o.id})[0],qs=b.qs.filter(function(q){return q.obj===o.id&&!q.arch}),id=esc(o.id);
@@ -859,7 +859,7 @@ function renderE(){
    r+='<div class="pan">'+(b.hist.filter(function(x){return ids[x.ref]}).reverse().map(function(x){return '<div class="tag">'+fd(x.at)+' · '+(x.kind==='q'?'trimestral':'anual')+' · '+esc(x.field)+(x.prev!==null&&x.prev!==undefined?': '+esc(x.prev)+' → ':': ')+esc(x.value)+(x.reason?' · '+esc(x.reason):'')+'</div>'}).join('')||'<div class="tag">Sem registros.</div>')+'</div>'}
   return r+'</li>'}).join('')+'</ul>':'<p class="empty">Cadastre um objetivo anual para começar a vincular trimestrais, metas e atividades.</p>';
  var arq=b.objs.length-os.length;
- h+='<div class="how"><b>Carteira:</b> '+Object.keys(IND.portfolio.byStatus).map(function(k){return IND.portfolio.byStatus[k]+' '+(STL[k]||k)}).join(' · ')+(IND.unassoc.objsNoLinks.length?' · '+IND.unassoc.objsNoLinks.length+' objetivo(s) ativo(s) sem vínculos':'')+(IND.unassoc.qsNoGoals.length?' · '+IND.unassoc.qsNoGoals.length+' trimestral(is) sem metas':'')+'</div><div class="how">Sem vínculo estratégico: '+un.goals.length+' meta(s) mensal(is) e '+un.acts.length+' atividade(s). Isso é só informação, não é erro.'+(arq?' '+arq+' objetivo(s) arquivado(s) preservado(s).':'')+' Execução (ocorrências concluídas), progresso (metas e marcos) e resultado (medição do próprio objetivo) são medidas distintas: concluir atividades não comprova resultado, e percentuais de objetivos diferentes nunca são somados.</div>';
+ h+=decHtml();h+='<div class="how"><b>Carteira:</b> '+Object.keys(IND.portfolio.byStatus).map(function(k){return IND.portfolio.byStatus[k]+' '+(STL[k]||k)}).join(' · ')+(IND.unassoc.objsNoLinks.length?' · '+IND.unassoc.objsNoLinks.length+' objetivo(s) ativo(s) sem vínculos':'')+(IND.unassoc.qsNoGoals.length?' · '+IND.unassoc.qsNoGoals.length+' trimestral(is) sem metas':'')+'</div><div class="how">Sem vínculo estratégico: '+un.goals.length+' meta(s) mensal(is) e '+un.acts.length+' atividade(s). Isso é só informação, não é erro.'+(arq?' '+arq+' objetivo(s) arquivado(s) preservado(s).':'')+' Execução (ocorrências concluídas), progresso (metas e marcos) e resultado (medição do próprio objetivo) são medidas distintas: concluir atividades não comprova resultado, e percentuais de objetivos diferentes nunca são somados.</div>';
  $('viewE').innerHTML=(IND.unassoc.objsNoLinks.length?'<div class="insight warnb"><b>'+IND.unassoc.objsNoLinks.length+' objetivo(s) sem atividades vinculadas.</b> Vincule uma atividade para acompanhar a execução.</div>':'')+h}
 function askWhy(m){var r=prompt(m);return r===null?null:r.trim()}
 function doE(fn){try{fn()}catch(x){warn(x.message);render();return}save();render()}
@@ -867,6 +867,9 @@ $('viewE').onchange=function(e){var t=e.target;if(t.getAttribute('data-f')!=='st
  var k=t.getAttribute('data-k'),id=t.getAttribute('data-id'),w=askWhy('Justificativa da mudança de situação (obrigatória para suspender, cancelar ou concluir trimestral):');
  if(w===null){render();return}warn('');doE(function(){Y.setSt(S,k,id,t.value,w,T)})};
 $('viewE').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');warn('');
+ if(a==='dadd'){var tx=$('dtx').value.trim();if(!tx){warn('Escreva a decisão.');return}
+  govBox().decisions.push({id:uid(),at:T,text:tx,why:$('dwhy').value.trim(),who:$('dwho').value.trim(),review:$('drev').value||null,status:'vigente'});
+  log('Decisão registrada: '+tx);save();render();return}
  if(a==='oadd')return doE(function(){Y.addObj(S,{title:$('et').value,sec:$('es').value,unit:$('eu').value,start:$('ea').value,end:$('eb').value,target:$('ev').value,base:$('ei').value,ind:$('ex').value,desc:$('ed').value},T)});
  if(a==='qadd')return doE(function(){Y.addQ(S,{obj:id,title:$('qt'+id).value,due:$('qd'+id).value,expected:$('qx'+id).value},T)});
  if(a==='ohist'){OPENE=OPENE===id?null:id;render();return}
@@ -1009,6 +1012,25 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-demo')){closeM();enterDemo();return}
  if(t.hasAttribute('data-exit'))exitDemo()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modal').hidden)closeM()});
+/* ===== Preparação Programa 2027: TE_A, painel por setor, decisões (somente interface) ===== */
+function govBox(){return S.gov||(S.gov={decisions:[]})}
+function teA(days){var p=0,n=0;for(var i=0;i<days;i++){var d=add(T,-i);
+ S.acts.forEach(function(a){if(a.pri!==2||!el(a,d))return;var s=st(a,d);
+  if(s==='cancelled'||s==='rest'||s==='postponed')return;p++;if(s==='done')n++})}
+ return{a:n,b:p,v:p>=10?Math.round(n/p*100):null}}
+function painelHtml(){
+ var b=Y.box(S),rows=SEC.map(function(sec){
+  var os=b.objs.filter(function(o){return o.sec===sec&&!o.arch});
+  var at=os.filter(function(o){return o.st==='andamento'||o.st==='nao_iniciado'}).length;
+  var dn=os.filter(function(o){return o.st==='concluido'}).length;
+  var gs=S.goals.filter(function(g){return g.scope==='month'&&g.sec===sec&&!g.arch}).length;
+  var ac=S.acts.filter(function(a){return a.sec===sec&&!a.arch}).length;
+  return '<div class="rw" style="justify-content:space-between;padding:4px 0"><span>'+esc(sec)+'</span><span class="tag">'+at+' objetivo(s) ativo(s)'+(dn?' · '+dn+' concluído(s)':'')+' · '+gs+' meta(s) · '+ac+' atividade(s)</span></div>'}).join('');
+ return '<h2 class="sec" style="margin-top:0">Painel dos setores</h2><div class="insight">'+rows+'</div>'}
+function decHtml(){
+ var ds2=govBox().decisions.slice().reverse();
+ var list=ds2.length?ds2.map(function(d){return '<div class="tag" style="padding:3px 0">'+fd(d.at)+' · <b>'+esc(d.text)+'</b>'+(d.why?' · '+esc(d.why):'')+(d.who?' · resp.: '+esc(d.who):'')+(d.review?' · revisar '+fd(d.review):'')+' · '+esc(d.status)+'</div>'}).join(''):'<div class="tag">Nenhuma decisão registrada ainda. As decisões da Assembleia entram aqui.</div>';
+ return '<h2 class="sec">Decisões e auditoria</h2><div class="insight">'+list+'</div><div class="grow"><input class="f" id="dtx" maxlength="200" placeholder="Decisão" aria-label="Decisão"><input id="dwhy" maxlength="200" placeholder="Justificativa" aria-label="Justificativa"><input id="dwho" maxlength="60" placeholder="Responsável" aria-label="Responsável"><input id="drev" type="date" aria-label="Prazo de revisão"><button data-a="dadd">Registrar decisão</button></div>'}
 function initUX(){tabHelp('tabH');if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
 
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ds(new Date())!==T){setT();render()}});
