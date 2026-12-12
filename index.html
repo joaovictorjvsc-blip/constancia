@@ -730,6 +730,8 @@ function histHtml(g){
  return o+'</div>'}
 function goalHtml(g){
  var e=emv(g),id=esc(g.id),hist=Core.history(S,g.id),h;
+ if(g.unit==='feito'){var dn=e!==null&&e>=100;
+  return '<li class="'+(dn?'done':'')+'"><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">meta de concluir'+(g.sec?' · '+esc(g.sec):'')+(dn?' · ✓ feito':' · pendente')+'</div></div><button class="ico" data-a="mh" data-id="'+id+'">Histórico</button><button class="ico" data-a="mrm" data-id="'+id+'">Arquivar</button></div>'+(dn?'':'<div class="bd" style="margin-top:8px"><button data-a="mdone" data-id="'+id+'">Marcar como feito</button></div>')+(OPENG===g.id?histHtml(g):'')+'</li>'}
  h='<li><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">alvo '+esc(g.target)+' '+esc(g.unit||'')+(g.inv?' (menor é melhor)':'')+(g.sec?' · '+esc(g.sec):'')+'</div></div><button class="ico" data-a="mh" data-id="'+id+'">Histórico</button><button class="ico" data-a="mrm" data-id="'+id+'">Arquivar</button></div>'+
  '<div class="prog" style="margin:10px 0 6px"><i style="width:'+Math.min(100,e||0)+'%"></i></div>'+
  '<div class="rw"><span class="tag" style="flex:1">'+(g.actual===null||g.actual===undefined?'Sem medição':'Atual: '+esc(g.actual)+' '+esc(g.unit||''))+(g.base?' · inicial '+esc(g.base.value):'')+(g.inv&&+g.target===0&&!g.base?' · defina o valor inicial para calcular o progresso':'')+'</span><span class="ic">'+(e===null?'—':e+'%')+'</span></div>'+
@@ -741,9 +743,9 @@ function goalHtml(g){
 function renderO(){
  var gs=S.goals.filter(function(g){return g.scope==='month'&&g.period===MO&&!g.arch}),pm=add(MO+'-01',-1).slice(0,7);
  var pg=S.goals.filter(function(g){return g.scope==='month'&&g.period===pm&&!g.arch}),hit=pg.filter(function(g){return emv(g)>=100}).length;
- var h='<h2 class="sec" style="margin-top:0">'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><div class="grow"><input class="f" id="mt" placeholder="Meta do mês (ex.: Juntar para reserva)" maxlength="120" aria-label="Meta"><input id="mv" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div>';
+ var h='<h2 class="sec" style="margin-top:0">'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><div class="grow"><select class="f" id="mty" aria-label="Tipo de meta"><option value="feito">Só concluir (sem número)</option><option value="custo">Com custo (R$)</option><option value="numero">Com número (kg, dias…)</option></select><input class="f" id="mt" placeholder="Meta do mês (ex.: Finalizar o app)" maxlength="120" aria-label="Meta"><input id="mv" style="display:none" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" style="display:none" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" style="display:none" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" style="display:none" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div>';
  h+=gs.length?'<ul>'+gs.map(goalHtml).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
- h+='<div class="how">Evolução = realizado ÷ previsto. Em metas de “menor é melhor”, previsto ÷ realizado.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
+ h+='<div class="how">Meta de concluir: só marcar como feito. Meta com custo ou número: informe o alvo e registre quanto já avançou; o percentual sai sozinho.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
  $('viewO').innerHTML=h}
 function renderM(){
  var cp=Core.compare(S,T,7),w=cp.cur,rc=cp.rc,rp=cp.rp,te=rc.te,sk=Core.streak(S,T),i;
@@ -850,9 +852,13 @@ $('viewW').onclick=function(e){var b=e.target.closest('button');if(!b)return;var
  if(a==='wadd'){var v=$('win').value.trim();if(!v)return;S.goals.push({id:uid(),scope:'week',title:v,period:WK,done:false})}
  else{var g=S.goals.filter(function(y){return y.id===id})[0];if(!g)return;if(a==='wtg')g.done=!g.done;else if(a==='wrm'){if(!confirm('Apagar este objetivo?'))return;S.goals=S.goals.filter(function(y){return y.id!==id});log('Apagou objetivo “'+g.title+'”')}}
  save();render()};
+$('viewO').onchange=function(e){if(e.target.id!=='mty')return;var t=e.target.value,n=t!=='feito';
+ ['mv','mu','mi','mb'].forEach(function(i){$(i).style.display=n?'':'none'});
+ if(t==='custo'){$('mu').style.display='none';$('mv').placeholder='Valor-alvo em R$'}else $('mv').placeholder='Valor-alvo'};
 $('viewO').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
  warn('');
- if(a==='madd'){try{Core.addMonthGoal(S,{title:$('mt').value,target:$('mv').value,unit:$('mu').value,inv:$('mi').value==='1',sec:$('ms').value,base:$('mb').value},T)}catch(x){warn(x.message);return}}
+ if(a==='madd'){var ty=$('mty').value;try{Core.addMonthGoal(S,ty==='feito'?{title:$('mt').value,target:1,unit:'feito',sec:$('ms').value}:{title:$('mt').value,target:$('mv').value,unit:ty==='custo'?'R$':$('mu').value,inv:$('mi').value==='1',sec:$('ms').value,base:$('mb').value},T)}catch(x){warn(x.message);return}}
+ else if(a==='mdone'){try{Core.recordMeasure(S,id,1,T,'concluída')}catch(x){warn(x.message);return}}
  else if(a==='mrm'){var g=S.goals.filter(function(y){return y.id===id})[0];if(!g||!confirm('Arquivar esta meta? As medições continuam no histórico.'))return;g.arch=T;log('Arquivou meta “'+g.title+'”')}
  else if(a==='mh'){OPENG=OPENG===id?null:id;render();return}
  else if(a==='mta'){OPENT=OPENT===id?null:id;render();return}
