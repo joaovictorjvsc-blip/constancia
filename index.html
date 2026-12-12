@@ -67,12 +67,31 @@ li.today{border-color:var(--ink)}
 .bd{display:flex;gap:8px;margin-top:8px}.bd button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px;font:600 15px inherit;font-family:inherit;cursor:pointer}
 #warn.ok{background:var(--ok)!important}
 #warn{background:var(--bad);color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+header{align-items:center}header .date{flex:1;text-align:right;margin-right:10px}
+.help{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:800 18px "Bricolage Grotesque",sans-serif;cursor:pointer;flex:none}
+.tabs button{min-height:44px;padding:10px 2px;font-size:14px}
+.ico{min-height:44px;min-width:44px}.chk{width:36px;height:36px}
+.seg button,.chips button{min-height:44px}input,select{min-height:44px}
+.tabhelp{font-size:13px;color:var(--mute);margin:-6px 2px 14px}
+.lnk{border:0;background:none;color:var(--ink);text-decoration:underline;font:inherit;padding:10px 4px;min-height:44px;cursor:pointer}
+#demoBar{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--warn);color:#17233b;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+#demoBar[hidden],.ov[hidden]{display:none}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px 16px;font:600 16px inherit;font-family:inherit;min-height:44px;cursor:pointer}
+.btn2{border:1.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;font:600 15px inherit;font-family:inherit;min-height:44px;cursor:pointer}
+.ov{position:fixed;inset:0;background:rgba(10,16,30,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);color:var(--ink);width:100%;max-width:560px;max-height:92%;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-bottom:1.5px solid var(--line)}
+.sb{overflow:auto;padding:14px 16px 24px;-webkit-overflow-scrolling:touch}.sb p{margin:0 0 10px}
+details{background:var(--card);border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px}
+summary{padding:14px;font-weight:600;cursor:pointer;min-height:44px}details .dx{padding:0 14px 12px}
+.emptyc{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:16px}.emptyc p{margin:6px 0 12px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Constância</h1><span class="date" id="date"></span></header>
+<header><h1>Constância</h1><span class="date" id="date"></span><button class="help" data-help="inicio" aria-label="Ajuda e manual">?</button></header>
+<div id="demoBar" hidden><span><b>Demonstração</b> · dados fictícios, nada é salvo</span><button class="btn2" data-exit="1">Sair e usar o meu</button></div>
 <div id="warn" hidden></div>
 <div class="tabs" role="tablist">
 <button role="tab" id="tabH" aria-selected="true">Hoje</button>
@@ -81,6 +100,7 @@ li.today{border-color:var(--ink)}
 <button role="tab" id="tabE" aria-selected="false">Objetivos</button>
 <button role="tab" id="tabM" aria-selected="false">Métrica</button>
 </div>
+<div class="tabhelp" id="tabHelp"></div>
 <section id="viewH">
 <div class="add">
 <input class="f" id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
@@ -99,6 +119,7 @@ li.today{border-color:var(--ink)}
 <section id="viewE" hidden></section>
 <section id="viewM" hidden></section>
 </main>
+<div class="ov" id="modal" hidden></div>
 <script>
 /* CORE:BEGIN — núcleo sem tela. Pode ser movido para js/core.js sem alterações. */
 var Core=(function(){
@@ -637,6 +658,7 @@ var Store=Core.makeStore({
  put:function(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},
  remove:function(k){try{localStorage.removeItem(k)}catch(e){}},
  keys:function(){try{return Object.keys(localStorage)}catch(e){return[]}}});
+
 var SEC=['Infraestrutura','Patrimônio e renda','Balanço','Metas','Serviços de imagem','Saúde e sustentabilidade'];
 var DN=['dom','seg','ter','qua','qui','sex','sáb'],DF=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 var MN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -687,7 +709,7 @@ function renderH(){
  var x=day(T),off=td.length-x.p;
  $('prog').style.width=(x.p?x.n/x.p*100:0)+'%';
  $('progTxt').textContent=x.p?x.n+' de '+x.p+' concluídas hoje'+(x.pa?' · '+x.pa+' parcial':'')+(off?' · '+off+' fora da conta':''):'';
- $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<p class="empty">Nada por aqui. Adicione seu primeiro hábito ou tarefa acima.</p>'}
+ $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Escreva um hábito (repete todo dia) ou uma tarefa de hoje no campo acima e toque em Adicionar.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
 function renderW(){
  var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
  for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),cp=Core.capacity(S,d),ic=cp.ic;if(cp.level==='sobrecarga')over++;
@@ -807,7 +829,7 @@ $('viewE').onclick=function(e){var b=e.target.closest('button');if(!b)return;var
  if(a==='lk'){var sel=b.previousElementSibling;return doE(function(){Y.link(S,b.getAttribute('data-from'),sel.value,b.getAttribute('data-to'),b.getAttribute('data-tid'),T)})}
  if(a==='ul')return doE(function(){Y.unlink(S,id,T)})};
 var TABS={tabH:'viewH',tabS:'viewW',tabO:'viewO',tabE:'viewE',tabM:'viewM'};
-function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;$(t).setAttribute('aria-selected',t===id)})}
+function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;$(t).setAttribute('aria-selected',t===id)});tabHelp(id)}
 Object.keys(TABS).forEach(function(t){$(t).onclick=function(){tab(t)}});
 function addAct(){
  var v=$('title').value.trim();if(!v)return;
@@ -856,10 +878,75 @@ $('viewM').onchange=function(e){var t=e.target;
  else return;
  save();render()};
 $('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');
- if(a==='imp')$('file').click();
+ if(a==='imp'){if(DEMO){warn('Na demonstração a importação fica desativada para proteger seus dados reais.');return}$('file').click()}
  else if(a==='exp'){var u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='constancia-'+T+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}};
+/* ===== 2.1.1: demonstração, onboarding e manual (somente interface; o Core não é alterado) ===== */
+/*DEMO:BEGIN*/
+function buildDemo(C,T0){
+ var S=C.create(),Y=C.Strat,s=C.add(T0,-20),y=T0.slice(0,4),m1=T0.slice(0,7)+'-01',i,d;
+ function hab(t,p,sec,min,days){var a=C.addAct(S,{title:t,kind:'habit',pri:p,sec:sec,min:min},T0);a.start=s;a.freq[0].from=s;if(days)C.setDays(S,a.id,days,s);return a}
+ function tsk(t,p,sec,min,dt){var a=C.addAct(S,{title:t,kind:'task',pri:p,sec:sec,min:min},T0);a.start=dt;a.date=dt;return a}
+ var h1=hab('Caminhar 30 minutos',1,'Saúde e sustentabilidade',30),h2=hab('Revisar finanças da semana',1,'Patrimônio e renda',20,[5]),h3=hab('Ler 15 páginas',0,'Metas',15);
+ for(i=0;i<20;i++){d=C.add(s,i);
+  if(i%7!==3)S.occ[h1.id+'|'+d]={st:'done',note:''};
+  if(i%3!==0)S.occ[h3.id+'|'+d]={st:i%5===1?'partial':'done',note:''};
+  if(C.wd(d)===5)S.occ[h2.id+'|'+d]={st:'done',note:''}}
+ var t1=tsk('Organizar documentos do mês',0,'Balanço',45,C.add(T0,-5));S.occ[t1.id+'|'+t1.date]={st:'done',note:''};
+ var t2=tsk('Enviar relatório ao contador',2,'Balanço',30,C.add(T0,-3));C.postpone(S,t2,t2.date,C.add(T0,-1),'faltou um documento');
+ tsk('Pagar a fatura do cartão',2,'Patrimônio e renda',10,T0);tsk('Agendar revisão do computador',0,'Infraestrutura',20,T0);
+ var wk=C.add(T0,-((C.wd(T0)+6)%7));
+ S.goals.push({id:C.uid(),scope:'week',title:'Fechar o balanço do mês',period:wk,done:true},{id:C.uid(),scope:'week',title:'Definir a meta de leitura',period:wk,done:false});
+ var g1=C.addMonthGoal(S,{title:'Guardar para a reserva',target:1500,unit:'R$',sec:'Patrimônio e renda'},T0);
+ C.recordMeasure(S,g1.id,400,m1,'');if(T0!==m1)C.recordMeasure(S,g1.id,900,T0,'');
+ var g2=C.addMonthGoal(S,{title:'Reduzir tempo de tela',target:2,unit:'h/dia',inv:true,sec:'Saúde e sustentabilidade',base:4},T0);C.recordMeasure(S,g2.id,3,T0,'');
+ var o1=Y.addObj(S,{title:'Construir reserva de emergência',sec:'Patrimônio e renda',start:y+'-01-01',end:y+'-12-31',target:10000,base:0,unit:'R$',ind:'Saldo da reserva'},T0);
+ var o2=Y.addObj(S,{title:'Criar rotina de saúde',sec:'Saúde e sustentabilidade',start:y+'-01-01',end:y+'-12-31'},T0);
+ var q=Y.addQ(S,{obj:o1.id,title:'1º semestre: R$ 5.000',expected:'Saldo de R$ 5.000 até junho',due:y+'-06-30'},T0);
+ Y.link(S,'goal',g1.id,'q',q.id,T0);Y.link(S,'act',h2.id,'goal',g1.id,T0);Y.link(S,'act',h1.id,'obj',o2.id,T0);
+ Y.setResult(S,o1.id,2400,T0,'Saldo atual');Y.setSt(S,'obj',o1.id,'andamento','',T0);
+ return S}
+function memIo(){var m={};return{get:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},put:function(k,v){m[k]=String(v);return true},remove:function(k){delete m[k]},keys:function(){return Object.keys(m)}}}
+function needsOnboarding(S){return !S.acts.length&&!S.goals.length&&!(S.strat&&S.strat.objs.length)}
+/*DEMO:END*/
+var RealStore=Store,DEMO=false,REALS=null,REALW=null,LASTF=null,ONB='constancia-ui-onboard';
+function seen(set){try{if(set){localStorage.setItem(ONB,'1');return true}return localStorage.getItem(ONB)==='1'}catch(e){return true}}
+var MAN=[
+['inicio','Primeiros passos','<p>O Constância tem cinco abas: <b>Hoje</b> (o que fazer agora), <b>Semana</b> (carga dos dias), <b>Mês</b> (metas com número), <b>Objetivos</b> (o ano) e <b>Métrica</b> (como você está indo).</p><p>Comece em Hoje: escreva um hábito ou uma tarefa e toque em Adicionar. Marque o quadrado ao concluir. Depois, em Métrica, exporte um backup.</p>'],
+['hoje','Hoje','<p><b>Hábito</b> repete todos os dias; em Opções escolha os dias da semana (vale de hoje em diante). <b>Tarefa de hoje</b> vale uma vez. Prioridade, setor e minutos estimados são opcionais; os minutos alimentam a aba Semana.</p><p>Toque no quadrado para concluir. Em Opções: Parcial, Adiar (tarefas, para amanhã), Cancelar, Descanso (hábitos) ou Limpar, com justificativa opcional. Tarefas de dias passados sem registro aparecem em Atrasadas; concluir uma delas a move para hoje. Arquivar tira a atividade dos dias seguintes e mantém o histórico.</p>'],
+['semana','Semana','<p>Mostra os sete dias com concluídas e horas planejadas contra as horas disponíveis; o ícone muda conforme a carga (dentro da margem, exigente ou sobrecarga). As horas disponíveis são ajustadas em Métrica. Abaixo ficam os objetivos da semana, uma lista simples de marcar.</p>'],
+['mes','Mês','<p>Cadastre metas do mês com alvo numérico e unidade. Em “maior é melhor”, o progresso é realizado ÷ alvo. Em “menor é melhor”, é alvo ÷ realizado; se o alvo for 0, usa-se o valor inicial: (inicial − realizado) ÷ inicial. Medições têm data (não futura) e só há uma por meta por dia. Alterar o alvo exige justificativa e fica no histórico. Arquivar uma meta preserva as medições.</p>'],
+['obj','Objetivos','<p>A estrutura é: objetivo anual, trimestrais (com prazo dentro do período), metas mensais e atividades, ligados por vínculos nos seletores de cada cartão. Cada objetivo mostra Execução, Progresso e Resultado. Mudanças de situação, alvo e prazo pedem justificativa e ficam no histórico. Desvincular preserva o registro.</p>'],
+['met','Métrica','<p>O número grande é a taxa de execução dos últimos 7 dias: concluídas ÷ planejadas. Cancelamentos, descansos e adiadas saem da conta; parcial não conta como concluída. Em Ajustes defina o limite de consistência (um dia é consistente quando a taxa fica igual ou acima do limite) e a margem de segurança da capacidade.</p>'],
+['ind','Indicadores e interpretação','<p>Com menos ocorrências que a amostra mínima (10 por padrão), o percentual aparece como dados insuficientes: não tire conclusões. Regularidade é dias consistentes ÷ dias com atividade. Sequência é o número de dias planejados seguidos acima do limite. Os avisos com ⚠ em Objetivos apontam inconsistências, como objetivo concluído sem medição de resultado.</p>'],
+['bak','Backup, importação e exportação','<p><b>Exportar</b> (em Métrica) baixa um arquivo JSON com todos os dados. <b>Importar</b> substitui os dados atuais pelos do arquivo, após confirmação e depois de guardar uma cópia. Arquivos das versões 1 e 2 são convertidos. O app guarda também duas cópias automáticas no navegador em momentos críticos (antes de importar ou migrar), mas não há tela para restaurá-las: o backup que vale é o arquivo exportado.</p>'],
+['arm','Armazenamento e segurança','<p>Os dados ficam só neste navegador (localStorage), sem conta, nuvem ou sincronização: o que você registra no iPhone não aparece em outro aparelho. Limpar os dados do site ou usar aba privada pode apagá-los. Se os dados salvos forem inválidos, o app bloqueia a gravação para não sobrescrevê-los. A demonstração usa só a memória e não toca nos seus dados.</p>']];
+var TH={tabH:['hoje','Hábitos e tarefas do dia. Toque no quadrado para concluir.'],tabS:['semana','Carga dos sete dias e objetivos da semana.'],tabO:['mes','Metas do mês com número, medições e histórico.'],tabE:['obj','Objetivo anual, trimestrais e vínculos.'],tabM:['met','Execução, regularidade, ajustes e backup.']};
+function tabHelp(id){var t=TH[id];$('tabHelp').innerHTML=esc(t[1])+' <button class="lnk" data-help="'+t[0]+'">Ver no manual</button>'}
+function closeM(){var m=$('modal');m.hidden=true;m.innerHTML='';document.body.style.overflow='';if(LASTF&&LASTF.focus)try{LASTF.focus()}catch(e){}}
+function openM(title,body){if($('modal').hidden)LASTF=document.activeElement;var m=$('modal');m.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="'+title+'"><div class="sh"><h2>'+title+'</h2><button class="btn2" data-m="x">Fechar</button></div><div class="sb">'+body+'</div></div>';m.hidden=false;document.body.style.overflow='hidden';m.querySelector('[data-m=x]').focus()}
+function manual(sec){openM('Manual',MAN.map(function(x){return '<details id="man-'+x[0]+'"'+(x[0]===sec?' open':'')+'><summary>'+x[1]+'</summary><div class="dx">'+x[2]+'</div></details>'}).join('')+'<p><button class="btn2" data-demo="1">Ver demonstração</button> <button class="btn2" data-m="onb">Rever boas-vindas</button></p>');var d=$('man-'+sec);if(d&&d.scrollIntoView)d.scrollIntoView()}
+function onboard(){openM('Bem-vindo ao Constância','<p>Organize o dia, a semana, o mês e os objetivos do ano em um só lugar. Tudo fica neste aparelho.</p><p><b>Hoje</b>: hábitos e tarefas. <b>Semana</b>: carga dos dias. <b>Mês</b>: metas com número. <b>Objetivos</b>: o ano. <b>Métrica</b>: como você está indo e backup.</p><p><b>Primeiros passos:</b> 1) em Hoje, escreva um hábito e toque em Adicionar; 2) marque o quadrado quando fizer; 3) em Métrica, exporte um backup.</p><p>O botão ? no topo reabre o manual.</p><div class="bd"><button class="btn2" data-demo="1">Ver demonstração</button><button class="btn" data-m="x">Começar</button></div>');seen(true)}
+function enterDemo(){
+ var ds2=Core.makeStore(memIo()),D;
+ try{D=buildDemo(Core,T)}catch(x){warn('Não foi possível montar a demonstração: '+x.message);return}
+ var r=ds2.commit(D);if(!r.ok){warn('Não foi possível montar a demonstração.');return}
+ if(!DEMO){REALS=S;REALW=[$('warn').textContent,$('warn').hidden,$('warn').className]}
+ Store=ds2;DEMO=true;S=D;OPEN=OPENG=OPENT=OPENE=null;warn('');$('demoBar').hidden=false;render();tab('tabH');window.scrollTo(0,0)}
+function exitDemo(){
+ if(!DEMO)return;Store=RealStore;DEMO=false;S=REALS;REALS=null;OPEN=OPENG=OPENT=OPENE=null;$('demoBar').hidden=true;
+ var w=$('warn');w.textContent=REALW[0];w.hidden=REALW[1];w.className=REALW[2];render();tab('tabH');window.scrollTo(0,0)}
+document.addEventListener('click',function(e){
+ if(e.target.id==='modal'){closeM();return}
+ var t=e.target.closest('[data-m],[data-help],[data-demo],[data-exit]');if(!t)return;
+ if(t.hasAttribute('data-m')){var v=t.getAttribute('data-m');closeM();if(v==='onb')onboard();return}
+ if(t.hasAttribute('data-help')){manual(t.getAttribute('data-help'));return}
+ if(t.hasAttribute('data-demo')){closeM();enterDemo();return}
+ if(t.hasAttribute('data-exit'))exitDemo()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modal').hidden)closeM()});
+function initUX(){tabHelp('tabH');if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
+
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ds(new Date())!==T){setT();render()}});
-setT();load();render();
+setT();load();render();initUX();
 })();
 </script>
 </body>
