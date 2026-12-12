@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Constância</title>
+<meta name="theme-color" content="#f1f3f1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27none%27 stroke=%27%2317201e%27 stroke-width=%272.5%27/%3E%3Crect x=%2711.5%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27none%27 stroke=%27%2317201e%27 stroke-width=%272.5%27/%3E%3Crect x=%2721%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%230f6b5c%27/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
 <style>
@@ -87,11 +89,51 @@ summary{padding:14px;font-weight:600;cursor:pointer;min-height:44px}details .dx{
 .emptyc{background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:16px}.emptyc p{margin:6px 0 12px;color:var(--mute)}
 .rw select{width:auto;flex:0 1 auto;max-width:48%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== 2.2 identidade visual ===== */
+:root{--bg:#f1f3f1;--card:#fff;--ink:#17201e;--mute:#53605c;--line:#d6dcd8;--ok:#0f6b5c;--ok-bg:#e1eee9;--warn:#d99a1e;--warn-t:#7a5200;--bad:#b3402e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1514;--card:#182120;--ink:#e6eeeb;--mute:#9cada7;--line:#2a3735;--ok:#4fc3a8;--ok-bg:#1b3a35;--warn:#e0a82e;--warn-t:#f2b33d;--bad:#ef7d6a}}
+:root[data-theme="dark"]{--bg:#0f1514;--card:#182120;--ink:#e6eeeb;--mute:#9cada7;--line:#2a3735;--ok:#4fc3a8;--ok-bg:#1b3a35;--warn:#e0a82e;--warn-t:#f2b33d;--bad:#ef7d6a}
+main{padding-bottom:112px}
+h1{font-size:26px;letter-spacing:-.01em}
+.mk{display:inline-flex;gap:3px;margin-right:9px;vertical-align:middle}.mk i{width:9px;height:9px;border-radius:3px;border:2px solid var(--ink)}.mk i:last-child{background:var(--ok);border-color:var(--ok)}
+li,.stat,.insight,details,.emptyc,.help,input,select{border-width:1px}
+.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;margin:0;border-radius:18px 18px 0 0;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);box-shadow:0 -1px 0 var(--line);z-index:20}
+.tabs button{border-radius:10px;font-size:13.5px}
+.tabs button[aria-selected=true]{background:none;color:var(--ok);box-shadow:inset 0 3px 0 var(--ok);border-radius:0 0 10px 10px}
+.tabhelp{margin-top:0}
+li.p2,li.p1{border-left:1px solid var(--line)}li.p2{box-shadow:inset 4px 0 0 var(--bad)}li.p1{box-shadow:inset 4px 0 0 var(--warn)}
+li.done .chk{color:var(--bg)}
+.ic.warn,.tag[style*="--warn"]{color:var(--warn-t)!important}
+.tag{font-size:13px}.prog{height:10px}
+#progTxt{font:600 15px "Instrument Sans",system-ui,sans-serif;color:var(--ink);margin-bottom:12px}
+.newb{width:100%;margin-bottom:12px}
+.newd{margin:0 0 12px}.newd .grow{padding:0 14px 14px;margin:0}
+.warnb{border-left:4px solid var(--warn)}
+.calh{display:flex;align-items:center;justify-content:space-between}.calh h2{font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}
+.cal .wh{font-size:12px;color:var(--mute);text-align:center}
+.cd{aspect-ratio:1;display:grid;place-items:center;border-radius:9px;font:600 14px "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.cd.e{visibility:hidden}.cd.f{color:var(--mute);opacity:.6}
+.cd.g{background:var(--ok);color:var(--bg)}
+.cd.m{background:var(--ok-bg);box-shadow:inset 0 0 0 2px var(--ok)}
+.cd.l{border:2px dotted var(--bad)}
+.cd.t{outline:2px solid var(--ink);outline-offset:1px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin:6px 0 12px}
+#viewO.past .grow:has(#mty){display:none}
+.trend{display:flex;gap:8px;align-items:flex-end;height:96px}
+.trend div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+.trend i{display:block;width:100%;background:var(--ok);border-radius:5px;min-height:3px}
+.trend .lo i{background:repeating-linear-gradient(45deg,var(--ok) 0 3px,transparent 3px 6px);outline:1px solid var(--ok)}
+.trend span{font-size:11px;color:var(--mute)}.trend b{font-size:11px}
+label.tag{display:grid;gap:4px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
+#toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Constância</h1><span class="date" id="date"></span><button class="help" data-help="inicio" aria-label="Ajuda e manual">?</button></header>
+<header><h1><span class="mk" aria-hidden="true"><i></i><i></i><i></i></span>Constância</h1><span class="date" id="date"></span><button class="help" data-help="inicio" aria-label="Ajuda e manual">?</button></header>
 <div id="demoBar" hidden><span><b>Demonstração</b> · dados fictícios, nada é salvo</span><button class="btn2" data-exit="1">Sair e usar o meu</button></div>
 <div id="warn" hidden></div>
 <div class="tabs" role="tablist">
@@ -103,7 +145,8 @@ summary{padding:14px;font-weight:600;cursor:pointer;min-height:44px}details .dx{
 </div>
 <div class="tabhelp" id="tabHelp"></div>
 <section id="viewH">
-<div class="add">
+<button class="btn2 newb" id="newBtn" type="button" aria-expanded="false" aria-controls="addForm">+ Nova atividade</button>
+<div class="add" id="addForm" hidden>
 <input class="f" id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
 <select id="kind" aria-label="Tipo"><option value="habit">Hábito</option><option value="task">Tarefa de hoje</option></select>
 <select id="pri" aria-label="Prioridade"><option value="0">Normal</option><option value="1">Importante</option><option value="2">Urgente</option></select>
@@ -692,8 +735,8 @@ function row(a,late){
  var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
  var pi=a.kind==='task'?Core.postponeInfo(S,a):null;
  var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
- var tag=(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
- var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-label="Concluir">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">Opções</button></div>';
+ var tag=(a.pri==2?'urgente · ':a.pri==1?'importante · ':'')+(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
+ var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">Opções</button></div>';
  if(OPEN===a.id){
   var bs=[['partial','Parcial']];if(a.kind==='task')bs.push(['postponed','Adiar']);bs.push(['cancelled','Cancelar']);if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
   h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+esc(a.id)+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
@@ -710,7 +753,7 @@ function renderH(){
  var x=day(T),off=td.length-x.p;
  $('prog').style.width=(x.p?x.n/x.p*100:0)+'%';
  $('progTxt').textContent=x.p?x.n+' de '+x.p+' concluídas hoje'+(x.pa?' · '+x.pa+' parcial':'')+(off?' · '+off+' fora da conta':''):'';
- $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Escreva um hábito (repete todo dia) ou uma tarefa de hoje no campo acima e toque em Adicionar.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
+ $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Toque em + Nova atividade e escreva um hábito (repete todo dia) ou uma tarefa de hoje.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
 function renderW(){
  var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
  for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),cp=Core.capacity(S,d),ic=cp.ic;if(cp.level==='sobrecarga')over++;
@@ -743,10 +786,10 @@ function goalHtml(g){
 function renderO(){
  var gs=S.goals.filter(function(g){return g.scope==='month'&&g.period===MO&&!g.arch}),pm=add(MO+'-01',-1).slice(0,7);
  var pg=S.goals.filter(function(g){return g.scope==='month'&&g.period===pm&&!g.arch}),hit=pg.filter(function(g){return emv(g)>=100}).length;
- var h='<h2 class="sec" style="margin-top:0">'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><div class="grow"><select class="f" id="mty" aria-label="Tipo de meta"><option value="feito">Só concluir (sem número)</option><option value="custo">Com custo (R$)</option><option value="numero">Com número (kg, dias…)</option></select><input class="f" id="mt" placeholder="Meta do mês (ex.: Finalizar o app)" maxlength="120" aria-label="Meta"><input id="mv" style="display:none" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" style="display:none" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" style="display:none" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" style="display:none" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div>';
+ var h='<h2 class="sec">Metas do mês</h2><div class="grow"><select class="f" id="mty" aria-label="Tipo de meta"><option value="feito">Só concluir (sem número)</option><option value="custo">Com custo (R$)</option><option value="numero">Com número (kg, dias…)</option></select><input class="f" id="mt" placeholder="Meta do mês (ex.: Finalizar o app)" maxlength="120" aria-label="Meta"><input id="mv" style="display:none" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" style="display:none" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" style="display:none" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" style="display:none" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div>';
  h+=gs.length?'<ul>'+gs.map(goalHtml).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
  h+='<div class="how">Meta de concluir: só marcar como feito. Meta com custo ou número: informe o alvo e registre quanto já avançou; o percentual sai sozinho.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
- $('viewO').innerHTML=h}
+ $('viewO').classList.toggle('past',MO!==T.slice(0,7));$('viewO').innerHTML=calHtml()+h}
 function renderM(){
  var cp=Core.compare(S,T,7),w=cp.cur,rc=cp.rc,rp=cp.rp,te=rc.te,sk=Core.streak(S,T),i;
  var bars=w.days.map(function(x){return '<div class="bar '+(x.r===null?'n':x.n*100>=x.p*S.cfg.th?'g':'')+'"><i style="height:'+(x.r===null?4:Math.max(4,x.r*100))+'%"></i><span>'+DN[wd(x.d)]+'</span></div>'}).join('');
@@ -770,11 +813,11 @@ function renderM(){
   return '<div class="tag" style="padding:3px 0">'+esc(x.act.title)+' · '+f.count+(f.count>1?' adiamentos sucessivos: ':' adiamento: ')+f.events.map(function(e){return fd(e.from)+'→'+fd(e.to)}).join(', ')+' · situação: '+(NM[f.final.status]||'')+'</div>'}).join('');
  $('viewM').innerHTML='<div class="score"><div class="big">'+(te.v===null?'—':te.v+'%')+'</div><p>'+(te.b?te.a+' de '+te.b+' ocorrências concluídas nos últimos 7 dias':'Sem ocorrências planejadas nos últimos 7 dias')+(rp.te.v!==null?' (antes: '+rp.te.v+'%)':'')+(te.low&&te.b?' · amostra pequena':'')+'</p><div class="bars" role="img" aria-label="Conclusão por dia">'+bars+'</div></div>'+
  '<div class="stats"><div class="stat"><b>'+sk.planned+'</b><small>dias planejados seguidos acima de '+S.cfg.th+'% ('+sk.calendar+' dias corridos)</small></div><div class="stat"><b>'+(rc.ir.v===null?'—':rc.ir.v+'%')+'</b><small>regularidade: '+rc.ir.a+' de '+rc.ir.b+' dias'+(rc.ir.low&&rc.ir.b?' · amostra pequena':'')+'</small></div><div class="stat"><b>'+w.ra+'</b><small>compromissos adiados de '+w.rt+' em 7 dias'+(rc.ta.v!==null?' ('+rc.ta.v+'%)':' · sem dados')+'</small></div><div class="stat"><b>'+(best!==null?DN[best]:'–')+'</b><small>dia mais forte (28 dias, mín. 5 itens)</small></div></div>'+
- ins.map(function(t){return '<div class="insight">'+t+'</div>'}).join('')+
+ trendHtml()+ins.map(function(t){return '<div class="insight">'+t+'</div>'}).join('')+
  (sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
  (pl?'<h2 class="sec">Adiamentos (28 dias)</h2><div class="insight">'+pl+'</div>':'')+
  '<p class="how">Taxa = concluídas ÷ planejadas elegíveis. Cancelamentos, descansos e ocorrências adiadas saem da conta; o adiamento conta uma vez por compromisso. Parcial não conta como concluída. Dia consistente = taxa do dia igual ou acima do limite. Definições completas em METRICS.md.</p>'+
- '<h2 class="sec">Ajustes e dados</h2><div class="grow"><input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'" aria-label="Limite de consistência (%)"><input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'" aria-label="Margem de segurança (%)"></div><div class="tag">Limite de consistência (%) e margem de segurança da capacidade (%).</div>'+
+ '<h2 class="sec">Ajustes e dados</h2><div class="grow"><label class="tag">Limite de consistência (%)<input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'"></label><label class="tag">Margem de segurança (%)<input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'"></label></div>'+
  '<h2 class="sec">Horas disponíveis por dia</h2><div class="tag" style="margin-bottom:8px">Tempo que você realmente pode dedicar às atividades planejadas. Não é o tempo livre total e não precisa ser preenchido.</div><div class="grow" style="grid-template-columns:repeat(4,1fr)">'+av+'</div>'+
  '<div class="bd"><button data-a="exp">Exportar</button><button data-a="imp">Importar</button></div><input type="file" id="file" accept="application/json" hidden>'+
  (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')}
@@ -788,7 +831,8 @@ function lkBox(from,to,tid,list,txt){return list.length?'<div class="grow" style
 
 var FLT={concluido_sem_medicao:'Concluído sem nenhuma medição de resultado.',concluido_resultado_abaixo:'Concluído com resultado medido abaixo de 100%.',resultado_sem_execucao:'Há resultado, mas nenhuma atividade vinculada o explica.',execucao_sem_resultado:'Há execução, mas o resultado ainda não foi medido.'};
 function rt(r){return r.v!==null?r.v+'% ('+r.a+' de '+r.b+')':r.b?'dados insuficientes ('+r.a+' de '+r.b+'; mínimo '+(S.cfg.minSample||10)+')':'sem ocorrências planejadas'}
-function indHtml(i){var p=i.prog,g=p.goals,r=i.result,o=[];
+function indHtml(i){var p=i.prog,g=p.goals,r=i.result,o=[],pv=(r&&r.v!==null&&r.v!==undefined)?r.v:(i.exec&&i.exec.v);
+ if(pv!==null&&pv!==undefined)o.push('<div class="prog" style="margin:8px 0 2px" role="img" aria-label="'+(r&&r.v!==null&&r.v!==undefined?'Resultado':'Execução')+': '+pv+'%"><i style="width:'+Math.min(100,Math.max(0,pv))+'%"></i></div><div class="tag">'+(r&&r.v!==null&&r.v!==undefined?'Resultado: ':'Execução: ')+pv+'%</div>');
  o.push('<div class="tag" style="margin-top:6px"><b>Execução</b> (atividades vinculadas): '+rt(i.exec)+(i.exec.partial?' · '+i.exec.partial+' parcial(is) não contam':'')+'</div>');
  o.push('<div class="tag"><b>Progresso</b> (marcos e metas): '+(p.qs?p.done+' de '+p.qs+' trimestrais concluídos':'sem trimestrais')+(p.suspended?' · '+p.suspended+' suspenso(s)':'')+(p.cancelled?' · '+p.cancelled+' cancelado(s) fora da conta':'')+' · '+(g.goals?g.hit+' de '+g.measured+' metas medidas atingidas'+(g.unmeasured?' · '+g.unmeasured+' sem medição':''):'sem metas vinculadas')+'</div>');
  o.push('<div class="tag"><b>Resultado</b>: '+(r.kind==='qualitativo'?'qualitativo, sem valor numérico':r.kind==='sem_medicao'?'sem medição':(r.v!==null?r.v+'% do caminho até o alvo · ':'')+esc(r.actual)+' de '+esc(r.target)+' · '+r.n+' medição(ões)')+'</div>');
@@ -800,7 +844,7 @@ function renderE(){
  var b=Y.box(S),goals=S.goals.filter(function(g){return g.scope==='month'&&!g.arch}),acts=S.acts.filter(function(a){return !a.arch}),al=b.links.filter(function(l){return !l.off});
  function ul(l,t){return '<div class="rw tag"><span style="flex:1">'+esc(t)+'</span><button class="ico" data-a="ul" data-id="'+esc(l.id)+'">Desvincular</button></div>'}
  function actsOf(goalId){return al.filter(function(l){return l.to==='goal'&&l.tid===goalId}).map(function(l){return ul(l,'↳ atividade: '+ttl(S.acts,l.fid))}).join('')}
- var IND=Y.indicators(S,T),un=Y.unlinked(S),h='<h2 class="sec" style="margin-top:0">Objetivos estratégicos</h2><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div>';
+ var IND=Y.indicators(S,T),un=Y.unlinked(S),h='<h2 class="sec" style="margin-top:0">Objetivos estratégicos</h2><details class="newd"><summary>+ Novo objetivo anual</summary><div class="grow"><input class="f" id="et" maxlength="120" placeholder="Objetivo anual" aria-label="Título"><select id="es" aria-label="Setor">'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="eu" maxlength="12" placeholder="Unidade (opcional)" aria-label="Unidade"><input id="ea" type="date" value="'+T.slice(0,4)+'-01-01" aria-label="Data inicial"><input id="eb" type="date" value="'+T.slice(0,4)+'-12-31" aria-label="Data final"><input id="ev" type="number" step="any" placeholder="Valor-alvo (vazio = qualitativo)" aria-label="Valor-alvo"><input id="ei" type="number" step="any" placeholder="Valor inicial (opcional)" aria-label="Valor inicial"><input class="f" id="ex" maxlength="120" placeholder="Indicador de resultado (opcional)" aria-label="Indicador"><input class="f" id="ed" maxlength="300" placeholder="Descrição (opcional)" aria-label="Descrição"><button data-a="oadd">Adicionar objetivo anual</button></div></details>';
  var os=b.objs.filter(function(o){return !o.arch});
  h+=os.length?'<ul>'+os.map(function(o){
   var oi=IND.objs.filter(function(x){return x.id===o.id})[0],qs=b.qs.filter(function(q){return q.obj===o.id&&!q.arch}),id=esc(o.id);
@@ -816,7 +860,7 @@ function renderE(){
   return r+'</li>'}).join('')+'</ul>':'<p class="empty">Cadastre um objetivo anual para começar a vincular trimestrais, metas e atividades.</p>';
  var arq=b.objs.length-os.length;
  h+='<div class="how"><b>Carteira:</b> '+Object.keys(IND.portfolio.byStatus).map(function(k){return IND.portfolio.byStatus[k]+' '+(STL[k]||k)}).join(' · ')+(IND.unassoc.objsNoLinks.length?' · '+IND.unassoc.objsNoLinks.length+' objetivo(s) ativo(s) sem vínculos':'')+(IND.unassoc.qsNoGoals.length?' · '+IND.unassoc.qsNoGoals.length+' trimestral(is) sem metas':'')+'</div><div class="how">Sem vínculo estratégico: '+un.goals.length+' meta(s) mensal(is) e '+un.acts.length+' atividade(s). Isso é só informação, não é erro.'+(arq?' '+arq+' objetivo(s) arquivado(s) preservado(s).':'')+' Execução (ocorrências concluídas), progresso (metas e marcos) e resultado (medição do próprio objetivo) são medidas distintas: concluir atividades não comprova resultado, e percentuais de objetivos diferentes nunca são somados.</div>';
- $('viewE').innerHTML=h}
+ $('viewE').innerHTML=(IND.unassoc.objsNoLinks.length?'<div class="insight warnb"><b>'+IND.unassoc.objsNoLinks.length+' objetivo(s) sem atividades vinculadas.</b> Vincule uma atividade para acompanhar a execução.</div>':'')+h}
 function askWhy(m){var r=prompt(m);return r===null?null:r.trim()}
 function doE(fn){try{fn()}catch(x){warn(x.message);render();return}save();render()}
 $('viewE').onchange=function(e){var t=e.target;if(t.getAttribute('data-f')!=='sts')return;
@@ -836,7 +880,7 @@ function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;
 Object.keys(TABS).forEach(function(t){$(t).onclick=function(){tab(t)}});
 function addAct(){
  var v=$('title').value.trim();if(!v)return;
- try{Core.addAct(S,{title:v,kind:$('kind').value,pri:$('pri').value,sec:$('sec').value,min:$('min').value},T)}catch(x){warn(x.message);return}$('title').value='';save();render()}
+ try{Core.addAct(S,{title:v,kind:$('kind').value,pri:$('pri').value,sec:$('sec').value,min:$('min').value},T)}catch(x){warn(x.message);return}$('title').value='';save();render();$('addForm').hidden=true;$('newBtn').setAttribute('aria-expanded','false');toast('Atividade adicionada')}
 $('addBtn').onclick=addAct;$('title').onkeydown=function(e){if(e.key==='Enter')addAct()};
 $('sec').innerHTML='<option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('');
 $('lists').onclick=function(e){
@@ -886,7 +930,22 @@ $('viewM').onchange=function(e){var t=e.target;
  save();render()};
 $('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');
  if(a==='imp'){if(DEMO){warn('Na demonstração a importação fica desativada para proteger seus dados reais.');return}$('file').click()}
- else if(a==='exp'){var u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='constancia-'+T+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}};
+ else if(a==='exp'){var u=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=(DEMO?'constancia-DEMONSTRACAO-':'constancia-')+T+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}};
+
+function toast(m){var t=$('toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.className='on';clearTimeout(toast.k);toast.k=setTimeout(function(){t.className=''},2200)}
+$('newBtn').onclick=function(){var f=$('addForm'),o=f.hidden;f.hidden=!o;this.setAttribute('aria-expanded',String(o));if(o)$('title').focus()};
+function calHtml(){var first=MO+'-01',lead=(wd(first)+6)%7,n=+add(add(first,32).slice(0,7)+'-01',-1).slice(8),cells='',tp=0,tn=0,low=0,i,d,x,c,r;
+ for(i=0;i<lead;i++)cells+='<span class="cd e"></span>';
+ for(i=1;i<=n;i++){d=MO+'-'+(i<10?'0':'')+i;x=day(d);c='z';
+  if(d>T)c='f';else if(x.p){tp+=x.p;tn+=x.n;r=x.n/x.p;c=r*100>=S.cfg.th?'g':r>0?'m':'l';if(c==='l')low++}
+  cells+='<span class="cd '+c+(d===T?' t':'')+'" role="img" aria-label="dia '+i+': '+(x.p?x.n+' de '+x.p+' concluídas':'sem atividades')+'">'+i+'</span>'}
+ return '<div class="calh"><button class="ico" data-nav="-1" aria-label="Mês anterior">‹</button><h2>'+MN[+MO.slice(5)-1]+' de '+MO.slice(0,4)+'</h2><button class="ico" data-nav="1" aria-label="Próximo mês">›</button></div><div class="cal">'+['s','t','q','q','s','s','d'].map(function(w){return '<span class="wh">'+w+'</span>'}).join('')+cells+'</div><div class="tag">'+(tp?tn+' de '+tp+' ocorrências concluídas ('+Math.round(tn/tp*100)+'%) · '+low+' dia(s) sem nenhuma conclusão':'Sem ocorrências neste mês.')+'</div><div class="legend"><span>Cheio: acima de '+S.cfg.th+'%</span><span>Contorno: abaixo do limite</span><span>Pontilhado: nenhuma concluída</span></div>'+(MO!==T.slice(0,7)?'<button class="lnk" data-nav="0">Voltar ao mês atual</button>':'')}
+$('viewO').addEventListener('click',function(e){var b=e.target.closest('[data-nav]');if(!b)return;var n=b.getAttribute('data-nav');MO=n==='0'?T.slice(0,7):n==='-1'?add(MO+'-01',-1).slice(0,7):add(MO+'-01',32).slice(0,7);renderO()});
+function trendHtml(){var k,j,out='',any=false,pp,nn;
+ for(k=5;k>=0;k--){var end=add(T,-7*k);pp=0;nn=0;for(j=0;j<7;j++){var q=day(add(end,-j));pp+=q.p;nn+=q.n}
+  if(pp)any=true;out+='<div class="'+(pp&&pp<S.cfg.minSample?'lo':'')+'"><b>'+(pp?Math.round(nn/pp*100)+'%':'—')+'</b><i style="height:'+(pp?Math.max(3,nn/pp*100):3)+'%"></i><span>'+fd(end)+'</span></div>'}
+ return any?'<h2 class="sec">Evolução semanal</h2><div class="insight"><div class="trend" role="img" aria-label="Taxa de execução por semana">'+out+'</div><div class="tag" style="margin-top:8px">Cada barra é a semana que termina na data. Barras listradas têm poucos dados (menos de '+S.cfg.minSample+' ocorrências).</div></div>':''}
+document.querySelector('.tabs').addEventListener('keydown',function(e){if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;var b=[].slice.call(this.querySelectorAll('button')),i=b.indexOf(document.activeElement);if(i<0)return;var n=b[(i+(e.key==='ArrowRight'?1:b.length-1))%b.length];n.focus();n.click()});
 /* ===== 2.1.1: demonstração, onboarding e manual (somente interface; o Core não é alterado) ===== */
 /*DEMO:BEGIN*/
 function buildDemo(C,T0){
