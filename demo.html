@@ -631,6 +631,7 @@ function makeStore(io){
  var st={K:K,locked:false,good:null,recovery:null,
   write:function(k,v){try{return io.put(k,v)===true&&io.get(k)===v}catch(e){return false}},
   backup:function(tag,raw){
+   try{var ex=io.keys().filter(function(x){return x.indexOf(P)===0});for(var j=0;j<ex.length;j++)if(io.get(ex[j])===raw)return true}catch(e){}
    var key=P+Date.now()+'-'+tag;
    if(!st.write(key,raw))return false;
    try{var ks=io.keys().filter(function(x){return x.indexOf(P)===0&&x!==key}).sort();while(ks.length>2)io.remove(ks.shift())}catch(e){}return true},
@@ -714,13 +715,16 @@ function mon(s){return add(s,-((wd(s)+6)%7))}
 function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').textContent=DF[wd(T)]+', '+fd(T)}
 function warn(m,good){var w=$('warn');w.textContent=m;w.hidden=!m;w.className=good?'ok':''}
 function save(){
+ if(!DEMO&&LASTRAW!==null&&rawNow()!==LASTRAW){load();render();warn('Os dados foram alterados em outra aba ou janela. Recarreguei a versão mais recente; confira e refaça a alteração se precisar.');return false}
  var r=Store.commit(S);
- if(r.ok){warn('');return true}
+ if(r.ok){LASTRAW=rawNow();warn('');return true}
  S=r.state;var e=r.error||{errors:[]};
  warn(e.code==='invalid'?'Alteração desfeita: os dados ficariam inválidos ('+e.errors.slice(0,2).join('; ')+'). Os dados anteriores foram preservados.':e.code==='locked'?'Os dados salvos estão protegidos: a alteração não foi gravada e foi desfeita. Importe um backup na aba Métrica.':'Não foi possível gravar neste aparelho (armazenamento cheio ou indisponível). A alteração foi desfeita e os dados anteriores foram preservados. Exporte na aba Métrica.');
  return false}
 function log(m){Core.log(S,m)}
-function load(){var r=Store.load();S=r.S;warn(r.msg||'')}
+var LASTRAW=null;
+function rawNow(){try{return localStorage.getItem('constancia-v3')}catch(e){return null}}
+function load(){var r=Store.load();S=r.S;LASTRAW=rawNow();warn(r.msg||'')}
 function find(id){return Core.find(S,id)}
 function el(a,d){return Core.eligible(S,a,d)}
 function st(a,d){return Core.status(S,a,d)}
@@ -817,7 +821,7 @@ function renderM(){
  '<h2 class="sec">Horas disponíveis por dia</h2><div class="tag" style="margin-bottom:8px">Tempo que você realmente pode dedicar às atividades planejadas. Não é o tempo livre total e não precisa ser preenchido.</div><div class="grow" style="grid-template-columns:repeat(4,1fr)">'+av+'</div>'+
  '<div class="bd"><button data-a="exp">Exportar</button><button data-a="imp">Importar</button></div><input type="file" id="file" accept="application/json" hidden>'+
  (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')}
-function render(){renderH();renderW();renderO();renderE();renderM()}
+function render(){[renderM,renderH,renderW,renderO,renderE].forEach(function(f){try{f()}catch(e){}})}
 
 var Y=Core.Strat,OPENE=null,STL={nao_iniciado:'não iniciado',andamento:'em andamento',concluido:'concluído',suspenso:'suspenso',cancelado:'cancelado'};
 function ttl(list,id){var x=list.filter(function(y){return y.id===id})[0];return x?x.title:'(removido)'}
@@ -983,7 +987,7 @@ var MAN=[
 ['obj','Objetivos','<p>A estrutura é: objetivo anual, trimestrais (com prazo dentro do período), metas mensais e atividades, ligados por vínculos nos seletores de cada cartão. Cada objetivo mostra Execução, Progresso e Resultado. Mudanças de situação, alvo e prazo pedem justificativa e ficam no histórico. Desvincular preserva o registro.</p>'],
 ['met','Métrica','<p>O número grande é a taxa de execução dos últimos 7 dias: concluídas ÷ planejadas. Cancelamentos, descansos e adiadas saem da conta; parcial não conta como concluída. Em Ajustes defina o limite de consistência (um dia é consistente quando a taxa fica igual ou acima do limite) e a margem de segurança da capacidade.</p>'],
 ['ind','Indicadores e interpretação','<p>Com menos ocorrências que a amostra mínima (10 por padrão), o percentual aparece como dados insuficientes: não tire conclusões. Regularidade é dias consistentes ÷ dias com atividade. Sequência é o número de dias planejados seguidos acima do limite. Os avisos com ⚠ em Objetivos apontam inconsistências, como objetivo concluído sem medição de resultado.</p>'],
-['bak','Backup, importação e exportação','<p><b>Exportar</b> (em Métrica) baixa um arquivo JSON com todos os dados. <b>Importar</b> substitui os dados atuais pelos do arquivo, após confirmação e depois de guardar uma cópia. Arquivos das versões 1 e 2 são convertidos. O app guarda também duas cópias automáticas no navegador em momentos críticos (antes de importar ou migrar), mas não há tela para restaurá-las: o backup que vale é o arquivo exportado.</p>'],
+['bak','Backup, importação e exportação','<p><b>Exportar</b> (em Métrica) baixa um arquivo JSON com todos os dados. <b>Importar</b> substitui os dados atuais pelos do arquivo, após confirmação e depois de guardar uma cópia. Arquivos das versões 1 e 2 são convertidos. O app guarda também até três cópias automáticas no navegador em momentos críticos (antes de importar ou migrar), mas não há tela para restaurá-las: o backup que vale é o arquivo exportado.</p>'],
 ['arm','Armazenamento e segurança','<p>Os dados ficam só neste navegador (localStorage), sem conta, nuvem ou sincronização: o que você registra no iPhone não aparece em outro aparelho. Limpar os dados do site ou usar aba privada pode apagá-los. Se os dados salvos forem inválidos, o app bloqueia a gravação para não sobrescrevê-los. A demonstração usa só a memória e não toca nos seus dados.</p>']];
 var TH={tabH:['hoje','Hábitos e tarefas do dia. Toque no quadrado para concluir.'],tabS:['semana','Carga dos sete dias e objetivos da semana.'],tabO:['mes','Metas do mês com número, medições e histórico.'],tabE:['obj','Objetivo anual, trimestrais e vínculos.'],tabM:['met','Execução, regularidade, ajustes e backup.']};
 function tabHelp(id){var t=TH[id];$('tabHelp').innerHTML=esc(t[1])+' <button class="lnk" data-help="'+t[0]+'">Ver no manual</button>'}
@@ -1009,7 +1013,11 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-exit'))location.href='./'});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modal').hidden)closeM()});
 /* ===== Preparação Programa 2027: TE_A, painel por setor, decisões (somente interface) ===== */
-function govBox(){return S.gov||(S.gov={decisions:[]})}
+function govBox(){var g=S.gov;if(!g||typeof g!=='object'||!Array.isArray(g.decisions))g=S.gov={decisions:[]};
+ g.decisions=g.decisions.filter(function(d){return d&&typeof d==='object'&&typeof d.text==='string'});
+ g.decisions.forEach(function(d){if(typeof d.at!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.at))d.at='';['why','who','status'].forEach(function(k){if(typeof d[k]!=='string')d[k]=k==='status'?'vigente':''});
+  if(typeof d.review!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.review))d.review=null});
+ return g}
 function teA(days){var p=0,n=0;for(var i=0;i<days;i++){var d=add(T,-i);
  S.acts.forEach(function(a){if(a.pri!==2||!el(a,d))return;var s=st(a,d);
   if(s==='cancelled'||s==='rest'||s==='postponed')return;p++;if(s==='done')n++})}
@@ -1029,6 +1037,7 @@ function decHtml(){
  return '<h2 class="sec">Decisões e auditoria</h2><div class="insight">'+list+'</div><div class="grow"><input class="f" id="dtx" maxlength="200" placeholder="Decisão" aria-label="Decisão"><input id="dwhy" maxlength="200" placeholder="Justificativa" aria-label="Justificativa"><input id="dwho" maxlength="60" placeholder="Responsável" aria-label="Responsável"><input id="drev" type="date" aria-label="Prazo de revisão"><button data-a="dadd">Registrar decisão</button></div>'}
 function initUX(){tabHelp('tabH');if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
 
+window.addEventListener('storage',function(e){if(DEMO||e.key!=='constancia-v3')return;load();render();warn('Dados atualizados em outra aba ou janela; esta tela foi recarregada com a versão mais recente.',true)});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ds(new Date())!==T){setT();render()}});
 setT();load();render();enterDemo();
 })();
