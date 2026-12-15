@@ -517,12 +517,25 @@ function normalize(S,w){
  S.goals.forEach(function(g){if(g&&g.scope==='month'&&g.legacy!==true&&typeof g.target==='number'&&(g.target<0||(!g.inv&&g.target<=0))){g.legacy=true;g2++}});
  if(n)w.push(n+' medição(ões) repetida(s) na mesma data mantida(s) como registro histórico; vale a última inserida');
  if(g2)w.push(g2+' meta(s) com alvo incompatível com o tipo mantida(s) como registro antigo, sem cálculo de progresso')}
+/* Saneamento dos registros de decisões (S.gov): mesma regra na interface e na entrada de dados (importação/carga).
+   Só estados já existentes: o único status criado pelo sistema é 'vigente'; qualquer outro é normalizado para ele. */
+function sanitizeGov(S){
+ if(!S||typeof S!=='object'||!('gov' in S))return null;
+ var g=S.gov;
+ if(!g||typeof g!=='object'||Array.isArray(g)||!Array.isArray(g.decisions))g=S.gov={decisions:[]};
+ g.decisions=g.decisions.filter(function(d){return d&&typeof d==='object'&&!Array.isArray(d)&&typeof d.text==='string'&&d.text.trim()});
+ g.decisions.forEach(function(d){
+  if(!isDate(d.at))d.at='';
+  ['why','who'].forEach(function(k){if(typeof d[k]!=='string')d[k]=''});
+  if(d.status!=='vigente')d.status='vigente';
+  if(!isDate(d.review))d.review=null});
+ return g}
 function migrate(raw){
  if(!raw||typeof raw!=='object')return{ok:false,errors:['formato inválido']};
  raw=JSON.parse(JSON.stringify(raw));var w=[],S;
  if(raw.v===V)S=raw;else if(raw.v===2)S=fromV2(raw,w);else if(Array.isArray(raw.tasks))S=fromV2(fromV1(raw),w);
  else return{ok:false,errors:['versão desconhecida']};
- normalize(S,w);
+ normalize(S,w);sanitizeGov(S);
  var r=validate(S);return r.ok?{ok:true,state:S,warnings:w}:{ok:false,errors:r.errors}}
 
 /* ---------- validação e serialização ---------- */
@@ -665,7 +678,10 @@ function makeStore(io){
     return{S:res.state,msg:res.warnings.length?'Migrado com avisos: '+res.warnings.join('; '):''}}
    return{S:create(),msg:''}},
   /* Importação atômica: valida, guarda e confere o backup, e grava uma única vez o estado novo já com a entrada de histórico. */
-  importText:function(text,S,logMsg){
+  importText:function(text,S,logMsg,expectedRaw){
+   /* Concorrência: se outra aba gravou desde que esta tela carregou (expectedRaw), interrompe antes de backup e de qualquer substituição. */
+   if(expectedRaw!==undefined&&expectedRaw!==null&&io.get(K)!==expectedRaw)
+    return{ok:false,code:'concurrent',error:'Outra aba ou janela modificou os dados. A importação foi interrompida e nada foi sobrescrito; recarreguei a versão mais recente.'};
    var r=fromJSON(text);
    if(!r.ok)return{ok:false,code:'invalid-file',error:'Arquivo inválido: '+r.errors.slice(0,3).join('; ')};
    if(st.recovery){
@@ -689,7 +705,7 @@ return{V:V,ds:ds,add:add,wd:wd,diff:diff,isDate:isDate,uid:uid,esc:esc,create:cr
  eligible:eligible,status:status,postpone:postpone,setStatus:setStatus,day:day,win:win,pct:pct,rates:rates,compare:compare,streak:streak,
  capacity:capacity,weekCapacity:weekCapacity,progress:progress,history:history,recordMeasure:recordMeasure,changeTarget:changeTarget,
  postponeInfo:postponeInfo,postponeSummary:postponeSummary,addMonthGoal:addMonthGoal,setBase:setBase,
- migrate:migrate,validate:validate,toJSON:toJSON,fromJSON:fromJSON,makeStore:makeStore,Strat:Strat}
+ migrate:migrate,validate:validate,sanitizeGov:sanitizeGov,toJSON:toJSON,fromJSON:fromJSON,makeStore:makeStore,Strat:Strat}
 })();
 if(typeof module!=='undefined')module.exports=Core;
 /* CORE:END */
@@ -926,9 +942,9 @@ $('viewM').onchange=function(e){var t=e.target;
   r.onload=function(){var chk=Core.fromJSON(r.result);
   if(!chk.ok){warn('Arquivo inválido: '+chk.errors.slice(0,3).join('; '));return}
   if(!confirm('Substituir os dados atuais pelos do arquivo? Uma cópia dos dados atuais será guardada antes.'))return;
-  var res=Store.importText(r.result,S,'Dados importados de arquivo');
-  if(!res.ok){warn(res.error);return}
-  S=res.state;render();warn(res.warnings.length?'Importação concluída com avisos: '+res.warnings.join('; '):'Importação concluída.',true)};r.readAsText(f);t.value='';return}
+  var res=Store.importText(r.result,S,'Dados importados de arquivo',DEMO?null:LASTRAW);
+  if(!res.ok){if(res.code==='concurrent'){load();render()}warn(res.error);return}
+  S=res.state;LASTRAW=rawNow();render();warn(res.warnings.length?'Importação concluída com avisos: '+res.warnings.join('; '):'Importação concluída.',true)};r.readAsText(f);t.value='';return}
  else return;
  save();render()};
 $('viewM').onclick=function(e){var b=e.target.closest('button');if(!b)return;var a=b.getAttribute('data-a');
@@ -1013,11 +1029,7 @@ document.addEventListener('click',function(e){
  if(t.hasAttribute('data-exit'))location.href='./'});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modal').hidden)closeM()});
 /* ===== Preparação Programa 2027: TE_A, painel por setor, decisões (somente interface) ===== */
-function govBox(){var g=S.gov;if(!g||typeof g!=='object'||!Array.isArray(g.decisions))g=S.gov={decisions:[]};
- g.decisions=g.decisions.filter(function(d){return d&&typeof d==='object'&&typeof d.text==='string'});
- g.decisions.forEach(function(d){if(typeof d.at!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.at))d.at='';['why','who','status'].forEach(function(k){if(typeof d[k]!=='string')d[k]=k==='status'?'vigente':''});
-  if(typeof d.review!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.review))d.review=null});
- return g}
+function govBox(){if(!S.gov||typeof S.gov!=='object'||Array.isArray(S.gov))S.gov={decisions:[]};return Core.sanitizeGov(S)}
 function teA(days){var p=0,n=0;for(var i=0;i<days;i++){var d=add(T,-i);
  S.acts.forEach(function(a){if(a.pri!==2||!el(a,d))return;var s=st(a,d);
   if(s==='cancelled'||s==='rest'||s==='postponed')return;p++;if(s==='done')n++})}
