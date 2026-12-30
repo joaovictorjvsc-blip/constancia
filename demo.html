@@ -480,6 +480,156 @@ function validate(S,bad){
  b.hist.forEach(function(h,i){if(!h||(h.kind!=='obj'&&h.kind!=='q')||!(h.kind==='obj'?os[h.ref]:qs[h.ref])||!C.isDate(h.at))bad('histórico estratégico '+(i+1)+' inválido')})}
 return{ST:ST,box:box,addObj:addObj,addQ:addQ,setSt:setSt,change:change,setResult:setResult,results:results,archive:archive,live:live,link:link,unlink:unlink,summary:summary,unlinked:unlinked,indicators:indicators,validate:validate}}
 var Strat=makeStrat({uid:uid,log:log,isDate:isDate,ftext:ftext,add:add,find:find,eligible:eligible,status:status,progress:progress});
+/* Cadastro inicial da Assembleia 30/12/2026: objetivos, metas e checks pré-estabelecidos.
+   Idempotente: ids fixos + marcador em S.gov; recarregar não duplica e apagar um item não o recria.
+   Mescla com dados existentes (mesmo título é reaproveitado) e nunca altera histórico/checks já feitos. */
+function seed2027(S,today){
+ if(!S||typeof S!=='object')return{changed:false,added:0};
+ if(!S.gov||typeof S.gov!=='object'||Array.isArray(S.gov))S.gov={decisions:[]};
+ sanitizeGov(S);
+ var marker=S.gov.seedAssembleia2027;
+ if(marker&&(marker.v||1)>=2)return{changed:false,added:0};
+ var upgrade=!!marker;
+ var V1={'asm27-obj-patrimonio':1,'asm27-obj-notebook':1,'asm27-obj-renda':1,'asm27-obj-cin-mei':1,'asm27-obj-teclar':1,'asm27-obj-profecias':1,'asm27-q-patrimonio-t1':1,'asm27-q-notebook':1,'asm27-q-renda-t1':1,'asm27-q-cin':1,'asm27-q-teclar-t1':1,'asm27-q-profecias':1,'asm27-meta-aporte-jan':1,'asm27-meta-grade-jan':1,'asm27-meta-notebook-jan':1,'asm27-meta-cin-jan':1,'asm27-meta-teclar-jan':1,'asm27-meta-profecias-jan':1,'asm27-hab-grade':1,'asm27-hab-sem-divida':1,'asm27-hab-revisao-semana':1,'asm27-hab-descanso':1,'asm27-task-vids':1,'asm27-task-cin':1,'asm27-task-teclar':1,'asm27-task-grade-pos4':1,'asm27-task-residuos':1,'asm27-task-aporte-jan':1,'asm27-task-mei':1,'asm27-task-revisao-jan':1,'asm27-task-notebook':1,'asm27-dec-alavancagem':1,'asm27-dec-zero':1,'asm27-dec-aportes':1,'asm27-dec-notebook':1,'asm27-dec-vids':1,'asm27-dec-grade':1,'asm27-dec-principios':1};
+ var b=Strat.box(S),added=0,ids={};
+ function norm(t){return String(t||'').trim().toLowerCase()}
+ function pick(list,id,title){var x=list.filter(function(y){return y.id===id})[0]||list.filter(function(y){return norm(y.title)===norm(title)})[0];return x||null}
+ function obj(key,id,sec,title,desc,ind,start,end,target,unit){
+  var x=pick(b.objs,id,title);
+  if(x&&upgrade&&x.id===id){x.sec=sec;x.title=title;x.desc=desc;x.ind=ind;x.start=start;x.end=end;added++}
+  if(!x&&upgrade&&V1[id]){ids[key]=null;return null}
+  if(!x){x={id:id,sec:sec,title:title,desc:desc,ind:ind,qual:target===null,unit:unit||'',base:null,target:target,actual:null,start:start,end:end,st:'andamento',arch:null};
+   b.objs.push(x);b.hist.push({id:'asm27-h-'+key,kind:'obj',ref:id,field:'criado',prev:null,value:title,reason:'Assembleia 30/12/2026',at:today,ts:Date.now()});added++}
+  ids[key]=x.id;return x}
+ function q(key,id,objKey,title,expected,due){
+  if(!ids[objKey]){ids[key]=null;return null}
+  var x=pick(b.qs,id,title);
+  if(x&&upgrade&&x.id===id){x.title=title;x.expected=expected;x.due=due;added++}
+  if(!x&&upgrade&&V1[id]){ids[key]=null;return null}
+  if(!x){x={id:id,obj:ids[objKey],title:title,expected:expected,due:due,st:'andamento',arch:null};
+   b.qs.push(x);b.hist.push({id:'asm27-h-'+key,kind:'q',ref:id,field:'criado',prev:null,value:title,reason:'Assembleia 30/12/2026',at:today,ts:Date.now()});added++}
+  ids[key]=x.id;return x}
+ function goal(key,id,title,target,unit,sec){
+  var x=pick(S.goals,id,title);
+  if(x&&upgrade&&x.id===id){x.title=title;x.target=target;x.unit=unit;x.sec=sec;added++}
+  if(!x&&upgrade&&V1[id]){ids[key]=null;return null}
+  if(!x){x={id:id,scope:'month',title:title,period:'2027-01',target:target,actual:null,unit:unit,inv:false,sec:sec};S.goals.push(x);added++}
+  ids[key]=x.id;return x}
+ function act(key,id,title,kind,pri,sec,min,date,days){
+  var x=pick(S.acts,id,title);
+  if(x&&upgrade&&x.id===id){x.title=title;x.pri=pri;x.sec=sec;x.min=min;if(kind==='task')x.date=date;added++}
+  if(!x&&upgrade&&V1[id]){ids[key]=null;return null}
+  if(!x){x={id:id,title:title,kind:kind,pri:pri,sec:sec,min:min,start:today,arch:null};
+   if(kind==='habit')x.freq=[{from:today,days:days||[0,1,2,3,4,5,6]}];else x.date=date;
+   S.acts.push(x);added++}
+  ids[key]=x.id;return x}
+ function link(from,fid,to,tid){
+  if(!fid||!tid)return;
+  if(b.links.some(function(l){return !l.off&&l.from===from&&l.fid===fid&&l.to===to&&l.tid===tid}))return;
+  var k=from+'|'+fid+'|'+to+'|'+tid,h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))>>>0;
+  var lid='asm27-l-'+h.toString(36);while(b.links.some(function(l){return l.id===lid}))lid+='x';
+  b.links.push({id:lid,from:from,fid:fid,to:to,tid:tid,at:today,off:null});added++}
+ function decision(id,text,why,who,review){
+  var ex=S.gov.decisions.filter(function(d){return d.id===id})[0];
+  if(ex){if(upgrade){ex.text=text;ex.why=why;ex.review=review;added++}return}
+  if(upgrade&&V1[id])return;
+  if(S.gov.decisions.some(function(d){return norm(d.text)===norm(text)}))return;
+  S.gov.decisions.push({id:id,at:'2026-12-30',text:text,why:why,who:who,review:review,status:'vigente'});added++}
+
+ /* Metas A — objetivos anuais */
+ obj('pat','asm27-obj-patrimonio','Patrimônio e renda','A · Patrimônio: aportes de R$ 1.000/mês e alavancagem zero',
+  'Aportes mensais de R$ 1.000 preservados; nenhuma nova dívida para consumo; faturas pagas integralmente. Execução (checks) não é resultado (saldo): os dois são registrados separados.',
+  'Aportes realizados no ano (R$); meses sem nova dívida de consumo','2027-01-01','2027-12-31',12000,'R$');
+ obj('inf','asm27-obj-notebook','Infraestrutura','A · Infraestrutura: notebook à vista (orçamento e especificações em fevereiro/2027)',
+  'Notebook como prioridade estratégica alta, à vista, sem endividamento e sem tocar nos aportes de R$ 1.000/mês. Orçamento e especificações ficam para fevereiro/2027, após o balanço de janeiro–fevereiro; nenhum piso de especificação fechado antes disso e nenhuma autorização automática de compra.',
+  'Notebook comprado à vista ou adiamento decidido e registrado','2027-01-01','2027-03-31',null,'');
+ obj('ren','asm27-obj-renda','Serviços de imagem','A · Renda digital: grade diária, totalmente free até fevereiro/2027',
+  'Manter a grade diária dos canais (Chama da Palavra, Fechamento e demais frentes) no modo atual, totalmente free até fevereiro/2027: nenhuma assinatura ou ferramenta paga nesse período. Qualquer gasto só depois do balanço real de janeiro–fevereiro. Monetização é resultado a medir, não promessa.',
+  'Dias com grade publicada; receita confirmada (R$); gasto com ferramentas (R$)','2027-01-01','2027-12-31',null,'');
+ /* Metas B */
+ obj('cin','asm27-obj-cin-mei','Balanço','B · CIN na primeira semana de janeiro → MEI antes da primeira venda',
+  '1ª via da CIN gratuita pelo Detran-RJ (preferência: Vila Olímpica da Mangueira, Hadock Lobo, FIA-Botafogo). Com o documento, abrir o MEI antes da primeira venda real.',
+  'CIN emitida; MEI aberto','2027-01-01','2027-06-30',null,'');
+ obj('tec','asm27-obj-teclar','Patrimônio e renda','B · TecLar: afiliado Shopee em fevereiro/2027, com o notebook',
+  'Degrau 1 da escada TecLar: afiliado Shopee só com CPF, sem MEI e sem estoque, retomado em fevereiro/2027 com o notebook (não em janeiro). CIN continua em janeiro. Degraus seguintes (vendedor após MEI, site próprio) só depois.',
+  'Perfil de afiliado ativo; primeiras comissões confirmadas','2027-02-01','2027-12-31',null,'');
+ obj('pro','asm27-obj-profecias','Serviços de imagem','B · Profecias completo antes de Anjos',
+  'Concluir a série Profecias (servo, moedas, Davi, jumento e o documentário) antes de produzir o projeto Anjos. Rigor: texto bíblico, contexto e interpretação separados.',
+  'Episódios de Profecias publicados','2027-01-01','2027-06-30',null,'');
+ obj('sau','asm27-obj-saude-barra','Saúde e sustentabilidade','B · Saúde: movimento regular é treino de barra em casa',
+  'Movimento regular é o item mais difícil e o menos feito hoje; a forma escolhida é treino de barra em casa. Frequência ainda a definir (nenhuma frequência aprovada ainda). Academia é possibilidade posterior, só após a rotina de barra e o balanço. Descanso legítimo continua valendo e não é fracasso.',
+  'Semanas com treino de barra feito; frequência definida','2027-01-01','2027-12-31',null,'');
+ obj('img','asm27-obj-imagem-estetica','Serviços de imagem','B · Imagem e estética: desenvolver o setor em 2027',
+  'Duas subcamadas. Imagem: barbeiro de R$ 60–80 migrando para fazer em casa, calculando R$ 50 de gasto nessa mudança; skincare de cerca de R$ 300/ano. Estética: plano dental com lente nos dentes (cotação em 2027, sem dívida), físico e alimentação; academia possível depois, agora é barra em casa. Preços de lente e academia não fechados: só cotar antes de decidir.',
+  'Gasto com barbeiro/casa (R$); skincare no ano (R$); cotação da lente registrada','2027-01-01','2027-12-31',null,'');
+
+ /* Trimestrais / marcos */
+ q('patq','asm27-q-patrimonio-t1','pat','1º trimestre: 3 aportes de R$ 1.000 e resíduos quitados','R$ 3.000 aportados até março; resíduos < R$ 100 da alavancagem quitados em janeiro; nenhuma nova dívida de consumo','2027-03-31');
+ q('infq','asm27-q-notebook','inf','Notebook: orçamento e especificações decididos em fevereiro','Após o balanço de janeiro–fevereiro, definir orçamento e especificações; compra à vista ou adiamento registrado com justificativa','2027-03-31');
+ q('renq','asm27-q-renda-t1','ren','1º trimestre: grade diária sem furos, free até fevereiro','Grade diária mantida no trimestre, sem assinatura/ferramenta paga até fevereiro; grade pós-04/01/2027 conduzida pela Sol','2027-03-31');
+ q('cinq','asm27-q-cin','cin','CIN agendada/emitida em janeiro','Vaga buscada na primeira semana de janeiro e CIN emitida','2027-01-31');
+ q('tecq','asm27-q-teclar-t1','tec','TecLar retomada em fevereiro, com o notebook','Em fevereiro/2027: perfil criado, conta Maree e PIS/NIS conferidos, primeiros conteúdos de afiliado publicados','2027-03-31');
+ q('proq','asm27-q-profecias','pro','Profecias: próximos episódios publicados','Episódios restantes de Profecias publicados antes de iniciar Anjos','2027-06-30');
+ q('sauq','asm27-q-saude-barra-t1','sau','1º trimestre: barra em casa virando rotina','Frequência do treino de barra definida por João e semanas com treino feito registradas; academia só depois da rotina e do balanço','2027-03-31');
+ q('imgq','asm27-q-imagem-t1','img','1º trimestre: imagem em casa e skincare sob controle','Mudança do barbeiro para casa calculada em R$ 50 de gasto; skincare dentro de cerca de R$ 300/ano; lente dental apenas cotada, sem dívida','2027-03-31');
+
+ /* Metas de janeiro/2027 (aba Mês, navegar para janeiro) */
+ goal('gAporte','asm27-meta-aporte-jan','Aporte de janeiro: R$ 1.000',1000,'R$','Patrimônio e renda');
+ goal('gGrade','asm27-meta-grade-jan','Grade diária publicada em janeiro',31,'dias','Serviços de imagem');
+ goal('gNote','asm27-meta-notebook-jan','Notebook: aguardar fevereiro (orçamento e especificações depois do balanço)',1,'feito','Infraestrutura');
+ goal('gCin','asm27-meta-cin-jan','CIN agendada ou emitida',1,'feito','Balanço');
+ goal('gTec','asm27-meta-teclar-jan','TecLar: preparação leve, início só em fevereiro com o notebook',1,'feito','Patrimônio e renda');
+ goal('gPro','asm27-meta-profecias-jan','Profecias: avançar o próximo episódio',1,'feito','Serviços de imagem');
+ goal('gBarra','asm27-meta-barra-jan','Treino de barra em casa: definir a frequência',1,'feito','Saúde e sustentabilidade');
+ goal('gImg','asm27-meta-imagem-jan','Imagem em casa: preparar a mudança do barbeiro (R$ 50 de gasto)',1,'feito','Serviços de imagem');
+ link('goal',ids.gAporte,'q',ids.patq);link('goal',ids.gGrade,'q',ids.renq);link('goal',ids.gNote,'q',ids.infq);
+ link('goal',ids.gCin,'q',ids.cinq);link('goal',ids.gTec,'q',ids.tecq);link('goal',ids.gPro,'q',ids.proq);
+ link('goal',ids.gBarra,'q',ids.sauq);link('goal',ids.gImg,'q',ids.imgq);
+
+ /* Checks: hábitos (aparecem em Hoje; é só dar o check) */
+ act('hGrade','asm27-hab-grade','Conferir a grade do dia publicada','habit',2,'Serviços de imagem',10);
+ act('hDivida','asm27-hab-sem-divida','Fechar o dia sem nova dívida de consumo','habit',2,'Patrimônio e renda',5);
+ act('hSemana','asm27-hab-revisao-semana','Revisar aportes, faturas e saldo da semana','habit',1,'Balanço',20,null,[1]);
+ act('hDescanso','asm27-hab-descanso','Descanso legítimo: registrar sem culpa (ação mínima conta)','habit',1,'Saúde e sustentabilidade',0,null,[0]);
+ act('hBarra','asm27-hab-barra','Treino de barra em casa feito nesta semana (frequência a definir)','habit',1,'Saúde e sustentabilidade',20,null,[6]);
+ act('hImagem','asm27-hab-imagem','Cuidados de imagem da semana: cabelo, barba e skincare','habit',0,'Serviços de imagem',15,null,[6]);
+ /* Checks: tarefas com data */
+ act('tVids','asm27-task-vids','Usar a cota do Vids em híbridos, Profecias e curiosidades (30–31/12)','task',2,'Serviços de imagem',30,'2026-12-31');
+ act('tCin','asm27-task-cin','Retomar a CIN: login gov.br e buscar vaga (Mangueira → Hadock Lobo → FIA)','task',1,'Balanço',30,'2027-01-04');
+ act('tTec','asm27-task-teclar','Fevereiro: iniciar TecLar afiliado com o notebook (perfil, conta Maree e PIS/NIS)','task',1,'Patrimônio e renda',60,'2027-02-01');
+ act('tGrade','asm27-task-grade-pos4','Confirmar a grade do Chama pós-04/01 com a Sol','task',2,'Serviços de imagem',15,'2027-01-04');
+ act('tResiduo','asm27-task-residuos','Quitar os resíduos < R$ 100 da alavancagem de 2026','task',2,'Balanço',15,'2027-01-31');
+ act('tAporte','asm27-task-aporte-jan','Aporte de janeiro de R$ 1.000 realizado','task',2,'Patrimônio e renda',10,'2027-01-31');
+ act('tMei','asm27-task-mei','MEI: abrir após a CIN, antes da primeira venda','task',1,'Balanço',30,'2027-01-31');
+ act('tRevisao','asm27-task-revisao-jan','Revisão mensal da Assembleia: execução × resultado','task',1,'Metas',30,'2027-01-31');
+ act('tNote','asm27-task-notebook','Notebook comprado à vista ou adiamento decidido e registrado','task',2,'Infraestrutura',30,'2027-03-31');
+ act('tBalanco','asm27-task-balanco-fev','Balanço de janeiro–fevereiro: decidir notebook, assinaturas, TecLar e academia','task',2,'Balanço',45,'2027-02-28');
+ act('tBarraFreq','asm27-task-barra-frequencia','Definir a frequência do treino de barra em casa','task',1,'Saúde e sustentabilidade',10,'2027-01-31');
+ act('tBarbeiroCasa','asm27-task-barbeiro-casa','Imagem em casa: montar o kit do barbeiro calculando R$ 50 de gasto','task',0,'Serviços de imagem',30,'2027-02-28');
+ act('tLente','asm27-task-lente-dental','Estética: cotar plano dental e lente nos dentes (sem dívida, só cotação)','task',0,'Serviços de imagem',30,'2027-06-30');
+ link('act',ids.hGrade,'obj',ids.ren);link('act',ids.tGrade,'obj',ids.ren);link('act',ids.tVids,'obj',ids.pro);
+ link('act',ids.hDivida,'obj',ids.pat);link('act',ids.hSemana,'obj',ids.pat);link('act',ids.tResiduo,'obj',ids.pat);link('act',ids.tAporte,'goal',ids.gAporte);
+ link('act',ids.tNote,'obj',ids.inf);link('act',ids.tCin,'obj',ids.cin);link('act',ids.tMei,'obj',ids.cin);
+ link('act',ids.tTec,'obj',ids.tec);link('act',ids.hBarra,'obj',ids.sau);link('act',ids.tBarraFreq,'goal',ids.gBarra);
+ link('act',ids.hImagem,'obj',ids.img);link('act',ids.tBarbeiroCasa,'goal',ids.gImg);link('act',ids.tLente,'obj',ids.img);
+ link('act',ids.tBalanco,'obj',ids.inf);
+
+ /* Decisões da Assembleia 30/12/2026 */
+ decision('asm27-dec-alavancagem','Alavancagem de 2026 encerrada: meta cumprida','Resíduos < R$ 100 serão quitados em janeiro/2027 como limpeza final do balanço','João (presidente)','2027-01-31');
+ decision('asm27-dec-zero','Alavancagem zero para consumo em 2027','Não contratar dívidas para consumo, não carregar saldo de cartão, pagar faturas integralmente','João (presidente)',null);
+ decision('asm27-dec-aportes','Aportes de R$ 1.000/mês preservados','Infraestrutura e projetos digitais não consomem essa destinação','João (presidente)',null);
+ decision('asm27-dec-notebook','Notebook: prioridade alta, à vista; orçamento e especificações em fevereiro/2027','Sem endividamento e sem autorização automática de compra; nenhum piso de especificação fechado antes do balanço de janeiro–fevereiro','João (presidente)','2027-02-28');
+ decision('asm27-dec-renda-free','Renda digital totalmente free até fevereiro/2027','Continuar no modo atual (histórias, Profecias/curiosidades e fechamento) sem assinatura ou ferramenta paga; gasto só após o balanço real de janeiro–fevereiro','João (presidente)','2027-02-28');
+ decision('asm27-dec-teclar-fev','TecLar em fevereiro/2027, com o notebook; CIN em janeiro','Afiliado Shopee não começa em janeiro; CIN mantém a retomada na primeira semana de janeiro','João (presidente)','2027-02-01');
+ decision('asm27-dec-saude-barra','Saúde: movimento regular é treino de barra em casa','É o item mais difícil e menos feito; frequência a definir; academia possível depois, só após rotina e balanço; descanso legítimo mantido','João (presidente)',null);
+ decision('asm27-dec-imagem-estetica','Imagem/estética: duas subcamadas para desenvolver em 2027','Imagem: barbeiro R$ 60–80 migrando para casa calculando R$ 50 de gasto, skincare cerca de R$ 300/ano. Estética: lente dental em cotação sem dívida, físico/alimentação, academia depois e barra em casa agora','João (presidente)',null);
+ decision('asm27-dec-vids','Cota do Vids em 30–31/12 para híbridos, Profecias e curiosidades','Usar antes do possível reset de 01/01, um vídeo por vez, com saldo reportado','João (presidente)','2026-12-31');
+ decision('asm27-dec-grade','Grade do Chama pós-04/01/2027 fica com a Sol','Temas e produção conduzidos pela Sol/Muse, publicação 1/dia ao meio-dia','Sol','2027-01-04');
+ decision('asm27-dec-principios','Constância é registro, não juiz','Execução ≠ resultado; ação mínima conta; descanso é legítimo e não é fracasso; histórico preservado','Assembleia',null);
+
+ S.gov.seedAssembleia2027={v:2,at:today};
+ log(S,'Cadastro inicial da Assembleia 30/12/2026 aplicado ('+added+' itens pré-estabelecidos)');
+ return{changed:true,added:added}}
 /* ---------- migração ---------- */
 function fromV1(o){
  var S={v:2,acts:[],occ:{},goals:[],log:[],cfg:{th:70,cap:480}};
@@ -704,7 +854,7 @@ function makeStore(io){
 return{V:V,ds:ds,add:add,wd:wd,diff:diff,isDate:isDate,uid:uid,esc:esc,create:create,log:log,find:find,addAct:addAct,archive:archive,setDays:setDays,
  eligible:eligible,status:status,postpone:postpone,setStatus:setStatus,day:day,win:win,pct:pct,rates:rates,compare:compare,streak:streak,
  capacity:capacity,weekCapacity:weekCapacity,progress:progress,history:history,recordMeasure:recordMeasure,changeTarget:changeTarget,
- postponeInfo:postponeInfo,postponeSummary:postponeSummary,addMonthGoal:addMonthGoal,setBase:setBase,
+ postponeInfo:postponeInfo,postponeSummary:postponeSummary,addMonthGoal:addMonthGoal,setBase:setBase,seed2027:seed2027,
  migrate:migrate,validate:validate,sanitizeGov:sanitizeGov,toJSON:toJSON,fromJSON:fromJSON,makeStore:makeStore,Strat:Strat}
 })();
 if(typeof module!=='undefined')module.exports=Core;
@@ -740,7 +890,7 @@ function save(){
 function log(m){Core.log(S,m)}
 var LASTRAW=null;
 function rawNow(){try{return localStorage.getItem('constancia-v3')}catch(e){return null}}
-function load(){var r=Store.load();S=r.S;LASTRAW=rawNow();warn(r.msg||'')}
+function load(){var r=Store.load();S=r.S;var msg=r.msg||'';if(!Store.locked&&!Store.recovery){try{var sd=Core.seed2027(S,T);if(sd.changed){var c=Store.commit(S);if(c.ok)msg='Cadastro inicial da Assembleia aplicado: objetivos, metas e checks já estão prontos — é só dar o check.';else{S=c.state;msg='Não foi possível gravar o cadastro inicial da Assembleia; seus dados anteriores foram preservados.'}}}catch(e){msg='Cadastro inicial da Assembleia não aplicado: '+e.message}}LASTRAW=rawNow();warn(msg)}
 function find(id){return Core.find(S,id)}
 function el(a,d){return Core.eligible(S,a,d)}
 function st(a,d){return Core.status(S,a,d)}
@@ -989,6 +1139,7 @@ function buildDemo(C,T0){
  var q=Y.addQ(S,{obj:o1.id,title:'1º semestre: R$ 5.000',expected:'Saldo de R$ 5.000 até junho',due:y+'-06-30'},T0);
  Y.link(S,'goal',g1.id,'q',q.id,T0);Y.link(S,'act',h2.id,'goal',g1.id,T0);Y.link(S,'act',h1.id,'obj',o2.id,T0);
  Y.setResult(S,o1.id,2400,T0,'Saldo atual');Y.setSt(S,'obj',o1.id,'andamento','',T0);
+ Core.seed2027(S,T0);
  return S}
 function memIo(){var m={};return{get:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},put:function(k,v){m[k]=String(v);return true},remove:function(k){delete m[k]},keys:function(){return Object.keys(m)}}}
 function needsOnboarding(S){return !S.acts.length&&!S.goals.length&&!(S.strat&&S.strat.objs.length)}
