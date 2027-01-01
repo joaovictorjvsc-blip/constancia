@@ -129,6 +129,24 @@ li.done .chk{color:var(--bg)}
 label.tag{display:grid;gap:4px}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(8px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
 #toast.on{opacity:1;transform:translateX(-50%)}
+
+/* ===== UX Etapa 1: Hoje dinâmico (só apresentação) ===== */
+.tabhelp{display:none}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.ring{width:96px;height:96px;flex:none;position:relative}.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:22px}
+.hero h2{margin:0 0 4px;font-size:20px}.hero p{margin:0;color:var(--mute);font-size:14px}
+#viewH .chk{width:48px;height:48px;border-radius:14px;font-size:24px}
+#viewH li.act{cursor:pointer;border-radius:16px;padding:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--bad);flex:none}
+.more{font-size:22px;line-height:1}
+#newBtn{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(92px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;border:0;background:var(--ok);color:#fff;font-size:30px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);z-index:30;padding:0}
+#addForm{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;background:var(--bg);z-index:40;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.25);margin:0}
+#addForm[hidden]{display:none}
+#addForm details{grid-column:1/3;margin:0}
+#addForm details .dx{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#lists .pan{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;background:var(--bg);z-index:40;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.3);border-top:0;cursor:default}
+#lists .pan .seg button{flex:1;min-height:52px}
 </style>
 </head>
 <body>
@@ -145,17 +163,16 @@ label.tag{display:grid;gap:4px}
 </div>
 <div class="tabhelp" id="tabHelp"></div>
 <section id="viewH">
-<button class="btn2 newb" id="newBtn" type="button" aria-expanded="false" aria-controls="addForm">+ Nova atividade</button>
+<button id="newBtn" type="button" aria-expanded="false" aria-controls="addForm" aria-label="Nova atividade">+</button>
 <div class="add" id="addForm" hidden>
 <input class="f" id="title" placeholder="Nova tarefa ou hábito" maxlength="120" aria-label="Título">
-<select id="kind" aria-label="Tipo"><option value="habit">Hábito</option><option value="task">Tarefa de hoje</option></select>
+<details><summary>Detalhes opcionais</summary><div class="dx"><select id="kind" aria-label="Tipo"><option value="habit">Hábito</option><option value="task">Tarefa de hoje</option></select>
 <select id="pri" aria-label="Prioridade"><option value="0">C · complementar</option><option value="1">B · intermediária</option><option value="2">A · alta</option></select>
 <select id="sec" aria-label="Setor"></select>
 <input id="min" type="number" min="0" max="600" value="15" aria-label="Minutos estimados">
-<button class="go" id="addBtn">Adicionar</button>
+</div></details><button class="go" id="addBtn">Adicionar</button>
 </div>
-<div class="prog"><i id="prog" style="width:0"></i></div>
-<div class="tag" id="progTxt"></div>
+<div class="hero"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle id="ringFg" cx="48" cy="48" r="42" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"/></svg><b id="ringTxt">0%</b></div><div><h2 id="progTxt">Hoje</h2><p>Ação mínima conta. Descanso legítimo também.</p></div></div>
 <div id="lists"></div>
 </section>
 <section id="viewW" hidden></section>
@@ -901,13 +918,13 @@ function row(a,late){
  var s=late?'pending':st(a,T),o=late?{}:(S.occ[a.id+'|'+T]||{});
  var pi=a.kind==='task'?Core.postponeInfo(S,a):null;
  var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
- var tag=(a.pri==2?'A · ':a.pri==1?'B · ':'')+(a.kind==='habit'?'hábito':late?'atrasada desde '+fd(a.date):'tarefa')+(a.sec?' · '+esc(a.sec):'')+(a.min?' · '+a.min+' min':'')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
- var h='<li class="'+cls+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div><button class="ico" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">Opções</button></div>';
+ var tag=(late?'atrasada desde '+fd(a.date):a.sec?esc(a.sec):a.kind==='habit'?'hábito':'tarefa de hoje')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
+ var h='<li class="act '+cls+'" data-id="'+esc(a.id)+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div>'+(a.pri==2?'<span class="dot" aria-label="Prioridade alta"></span>':'')+'<button class="ico more" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">⋯</button></div>';
  if(OPEN===a.id){
   var bs=[['partial','Parcial']];if(a.kind==='task')bs.push(['postponed','Adiar']);bs.push(['cancelled','Cancelar']);if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
   h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+esc(a.id)+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
   if(a.kind==='habit'){var cd=chipDays(a);h+='<div class="tag">Dias do hábito (vale de hoje em diante)</div><div class="chips">'+[1,2,3,4,5,6,0].map(function(n){return '<button data-a="fd" data-d="'+n+'" data-id="'+esc(a.id)+'" aria-pressed="'+(cd.indexOf(n)>=0)+'">'+DN[n]+'</button>'}).join('')+'</div>'}
-  h+='<div><button class="ico" data-a="ar" data-id="'+esc(a.id)+'">Arquivar</button></div></div>'}
+  h+='<div><button class="ico" data-a="op" data-id="'+esc(a.id)+'">Fechar</button><button class="ico" data-a="ar" data-id="'+esc(a.id)+'">Arquivar</button></div></div>'}
  return h+'</li>'}
 function sec(t,arr,late){return arr.length?'<h2 class="sec">'+t+'</h2><ul>'+arr.map(function(a){return row(a,late)}).join('')+'</ul>':''}
 function sp(a,b){return b.pri-a.pri}
@@ -917,9 +934,9 @@ function renderH(){
  var td=S.acts.filter(function(a){return el(a,T)});
  var hb=td.filter(function(a){return a.kind==='habit'}).sort(sp),on=td.filter(function(a){return a.kind==='task'}).sort(sp);
  var x=day(T),off=td.length-x.p;
- $('prog').style.width=(x.p?x.n/x.p*100:0)+'%';
- $('progTxt').textContent=x.p?x.n+' de '+x.p+' concluídas hoje'+(x.pa?' · '+x.pa+' parcial':'')+(off?' · '+off+' fora da conta':''):'';
- $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Toque em + Nova atividade e escreva um hábito (repete todo dia) ou uma tarefa de hoje.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
+ var pc=x.p?Math.round(x.n/x.p*100):0;$('ringFg').style.strokeDashoffset=264-(264*pc/100);$('ringTxt').textContent=pc+'%';
+ $('progTxt').textContent=!x.p?'Nada planejado hoje':x.n===x.p?'Dia fechado. Descanso legítimo.':x.n+' de '+x.p+' feitos hoje'+(x.pa?' · '+x.pa+' parcial':'');
+ $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Toque no botão + e escreva um hábito (repete todo dia) ou uma tarefa de hoje.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
 function renderW(){
  var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
  for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),cp=Core.capacity(S,d),ic=cp.ic;if(cp.level==='sobrecarga')over++;
@@ -1045,7 +1062,7 @@ $('viewE').onclick=function(e){var b=e.target.closest('button');if(!b)return;var
  if(a==='lk'){var sel=b.previousElementSibling;return doE(function(){Y.link(S,b.getAttribute('data-from'),sel.value,b.getAttribute('data-to'),b.getAttribute('data-tid'),T)})}
  if(a==='ul')return doE(function(){Y.unlink(S,id,T)})};
 var TABS={tabH:'viewH',tabS:'viewW',tabO:'viewO',tabE:'viewE',tabM:'viewM'};
-function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;$(t).setAttribute('aria-selected',t===id)});tabHelp(id)}
+function tab(id){Object.keys(TABS).forEach(function(t){$(TABS[t]).hidden=t!==id;$(t).setAttribute('aria-selected',t===id)});$('newBtn').style.display=id==='tabH'?'':'none';if(id!=='tabH'){$('addForm').hidden=true;$('newBtn').setAttribute('aria-expanded','false')}}
 Object.keys(TABS).forEach(function(t){$(t).onclick=function(){tab(t)}});
 function addAct(){
  var v=$('title').value.trim();if(!v)return;
@@ -1053,7 +1070,7 @@ function addAct(){
 $('addBtn').onclick=addAct;$('title').onkeydown=function(e){if(e.key==='Enter')addAct()};
 $('sec').innerHTML='<option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('');
 $('lists').onclick=function(e){
- var b=e.target.closest('button');if(!b)return;
+ var b=e.target.closest('button');if(!b){if(e.target.closest('.pan,input,select'))return;var li=e.target.closest('li.act');if(!li)return;var y=find(li.getAttribute('data-id'));if(!y)return;var lt=y.kind==='task'&&y.date<T;setSt(y.id,(!lt&&st(y,T)==='done')?'pending':'done','');return}
  var a=b.getAttribute('data-a'),id=b.getAttribute('data-id'),x=find(id);if(!x)return;
  var nt=$('nt')?$('nt').value.trim():'';
  if(a==='tg'){var late=x.kind==='task'&&x.date<T;setSt(id,(!late&&st(x,T)==='done')?'pending':'done','')}
@@ -1198,7 +1215,7 @@ function decHtml(){
  var ds2=govBox().decisions.slice().reverse();
  var list=ds2.length?ds2.map(function(d){return '<div class="tag" style="padding:3px 0">'+fd(d.at)+' · <b>'+esc(d.text)+'</b>'+(d.why?' · '+esc(d.why):'')+(d.who?' · resp.: '+esc(d.who):'')+(d.review?' · revisar '+fd(d.review):'')+' · '+esc(d.status)+'</div>'}).join(''):'<div class="tag">Nenhuma decisão registrada ainda. As decisões da Assembleia entram aqui.</div>';
  return '<h2 class="sec">Decisões e auditoria</h2><div class="insight">'+list+'</div><div class="grow"><input class="f" id="dtx" maxlength="200" placeholder="Decisão" aria-label="Decisão"><input id="dwhy" maxlength="200" placeholder="Justificativa" aria-label="Justificativa"><input id="dwho" maxlength="60" placeholder="Responsável" aria-label="Responsável"><input id="drev" type="date" aria-label="Prazo de revisão"><button data-a="dadd">Registrar decisão</button></div>'}
-function initUX(){tabHelp('tabH');if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
+function initUX(){if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
 
 window.addEventListener('storage',function(e){if(DEMO||e.key!=='constancia-v3')return;load();render();warn('Dados atualizados em outra aba ou janela; esta tela foi recarregada com a versão mais recente.',true)});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ds(new Date())!==T){setT();render()}});
