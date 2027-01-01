@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Constância — Demonstração</title>
-<meta name="theme-color" content="#f1f3f1">
+<meta name="theme-color" content="#070a09">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27none%27 stroke=%27%2317201e%27 stroke-width=%272.5%27/%3E%3Crect x=%2711.5%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27none%27 stroke=%27%2317201e%27 stroke-width=%272.5%27/%3E%3Crect x=%2721%27 y=%2711%27 width=%279%27 height=%279%27 rx=%273%27 fill=%27%230f6b5c%27/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Instrument+Sans:wght@400;500;600&display=swap">
@@ -147,19 +147,69 @@ label.tag{display:grid;gap:4px}
 #addForm details .dx{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #lists .pan{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:560px;background:var(--bg);z-index:40;border-radius:22px 22px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.3);border-top:0;cursor:default}
 #lists .pan .seg button{flex:1;min-height:52px}
+
+/* ===== Constância V3.0 — dashboard premium (só apresentação) ===== */
+:root,:root[data-theme="dark"]{--bg:#070a09;--card:#141a18;--card2:#1a211e;--ink:#f4f7f5;--mute:#9aa8a2;--line:#26302c;--ok:#22c55e;--ok2:#16a34a;--ok-bg:#0d2b1a;--warn:#f2b33d;--warn-t:#f2b33d;--bad:#f87171;color-scheme:dark}
+body{background:radial-gradient(120% 60% at 50% -10%,#10241a 0%,var(--bg) 55%);min-height:100vh}
+main{max-width:560px;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 120px}
+header{margin-bottom:4px}.brand{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(145deg,#22c55e,#15803d);display:grid;place-items:center;color:#fff;font-size:24px;font-weight:800;box-shadow:0 6px 18px rgba(34,197,94,.35)}
+h1{font-size:27px;letter-spacing:-.02em}.v3{border:1.5px solid var(--ok);color:var(--ok);border-radius:999px;padding:2px 9px;font:700 13px "Instrument Sans",sans-serif;background:rgba(34,197,94,.12)}
+.help{width:46px;height:46px;background:var(--card2);border-color:var(--line);color:var(--ink);font-size:20px}
+.subhead{margin:16px 2px 16px}.subhead .date{display:block;color:var(--ink);font:700 21px "Bricolage Grotesque",sans-serif;text-align:left;margin:0}
+.subhead .wd{color:var(--mute);font-size:15px;margin-left:32px}.subhead .cal-ic{margin-right:8px}
+.hero{background:linear-gradient(135deg,#0e2a1a,#0a1f14 60%,#0c2317);border:1px solid #1d4630;border-radius:24px;padding:22px;gap:20px;box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.ring{width:118px;height:118px}.ring svg{width:118px;height:118px}.ring b{font-size:30px;font-family:"Bricolage Grotesque",sans-serif}
+.hero h2{font-size:25px}.hero p{font-size:15px;color:#b7c6be}
+.sec{color:var(--ink);font:700 21px "Bricolage Grotesque",sans-serif;margin:22px 0 12px}
+li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px}
+#viewH li.act{border-radius:18px;padding:15px 16px;transition:border-color .15s,background .15s}
+#viewH li.act:active{border-color:var(--ok)}
+li.done{background:linear-gradient(135deg,#0d2b1a,#0a2114);border-color:#1d4630}
+li.done .t{text-decoration:none;color:var(--ink)}
+.chk{border-color:#4b5a54;background:transparent;color:#052e16}
+li.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.t{font-weight:600;font-size:16.5px}.tag{font-weight:400;color:var(--mute)}
+.aic{font-size:21px;flex:none;width:30px;text-align:center;filter:grayscale(.15)}
+.chev{color:var(--mute);font-size:20px;flex:none}
+.ind3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.ind{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 12px;min-height:96px}
+.ind small{display:block;color:var(--mute);font-size:13px;line-height:1.25;margin-bottom:8px}
+.ind b{font:800 23px "Bricolage Grotesque",sans-serif}
+.ind.late-ind{background:#2a1214;border-color:#4a1d22}.ind.late-ind small{color:#f0a3a3}
+#newBtn{width:64px;height:64px;background:linear-gradient(145deg,#22c55e,#16a34a);box-shadow:0 10px 26px rgba(34,197,94,.45);bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.tabs{background:rgba(16,21,19,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));gap:4px}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mute);font-size:12.5px;border-radius:14px;padding:8px 2px;min-height:56px}
+.tabs button .tic{font-size:21px;line-height:1}
+.tabs button[aria-selected=true]{background:rgba(34,197,94,.16);color:var(--ok);box-shadow:none;border-radius:14px}
+input,select{background:var(--card2);border-color:var(--line);color:var(--ink);border-radius:13px}
+details{background:var(--card);border-color:var(--line);border-radius:18px}
+.stat,.insight,.emptyc{background:var(--card);border-color:var(--line);border-radius:18px}
+.score{background:linear-gradient(135deg,#0e2a1a,#0a1f14);border:1px solid #1d4630;color:var(--ink)}
+.btn,.add button.go,.grow button{background:var(--ok);color:#04150a}
+.btn2{background:var(--card2);border-color:var(--line);color:var(--ink)}
+.sheet,#addForm,#lists .pan{background:#101613}
+.seg button,.chips button{border-color:var(--line);color:var(--ink);background:var(--card)}
+.chips button[aria-pressed=true]{background:var(--ok);color:#04150a;border-color:var(--ok)}
+.prog{background:#26302c}.prog i{background:var(--ok)}
+.cd.g{color:#04150a}.cd.t{outline-color:var(--ok)}
+#toast{background:var(--ok);color:#04150a;font-weight:600}
+#demoBar{background:#3a2c08;color:#f5d98a}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+@media(max-width:380px){.hero{padding:18px;gap:14px}.ring,.ring svg{width:100px;height:100px}.hero h2{font-size:21px}.ind b{font-size:19px}}
 </style>
 </head>
 <body>
 <main>
-<header><h1><span class="mk" aria-hidden="true"><i></i><i></i><i></i></span>Constância</h1><span class="date" id="date"></span><button class="help" data-help="inicio" aria-label="Ajuda e manual">?</button></header>
+<header><div class="brand"><span class="logo" aria-hidden="true">✓</span><h1>Constância</h1><span class="v3">V3</span></div><button class="help" data-help="inicio" aria-label="Ajuda, manual e perfil">◯</button></header><div class="subhead"><span class="date" id="date"></span><span class="wd" id="weekday"></span></div>
 <div id="demoBar" hidden><span><b>Demonstração</b> · dados fictícios, nada é salvo</span><button class="btn2" data-exit="1">Abrir meu Constância</button></div>
 <div id="warn" hidden></div>
 <div class="tabs" role="tablist">
-<button role="tab" id="tabH" aria-selected="true">Hoje</button>
-<button role="tab" id="tabS" aria-selected="false">Semana</button>
-<button role="tab" id="tabO" aria-selected="false">Mês</button>
-<button role="tab" id="tabE" aria-selected="false">Objetivos</button>
-<button role="tab" id="tabM" aria-selected="false">Métrica</button>
+<button role="tab" id="tabH" aria-selected="true"><span class="tic" aria-hidden="true">⌂</span>Hoje</button>
+<button role="tab" id="tabS" aria-selected="false"><span class="tic" aria-hidden="true">▦</span>Semana</button>
+<button role="tab" id="tabO" aria-selected="false"><span class="tic" aria-hidden="true">▤</span>Mês</button>
+<button role="tab" id="tabE" aria-selected="false"><span class="tic" aria-hidden="true">◎</span>Objetivos</button>
+<button role="tab" id="tabM" aria-selected="false"><span class="tic" aria-hidden="true">▥</span>Métrica</button>
 </div>
 <div class="tabhelp" id="tabHelp"></div>
 <section id="viewH">
@@ -172,8 +222,8 @@ label.tag{display:grid;gap:4px}
 <input id="min" type="number" min="0" max="600" value="15" aria-label="Minutos estimados">
 </div></details><button class="go" id="addBtn">Adicionar</button>
 </div>
-<div class="hero"><div class="ring"><svg width="96" height="96"><circle cx="48" cy="48" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle id="ringFg" cx="48" cy="48" r="42" fill="none" stroke="var(--ok)" stroke-width="10" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264"/></svg><b id="ringTxt">0%</b></div><div><h2 id="progTxt">Hoje</h2><p>Ação mínima conta. Descanso legítimo também.</p></div></div>
-<div id="lists"></div>
+<div class="hero"><div class="ring"><svg width="118" height="118" viewBox="0 0 118 118"><circle cx="59" cy="59" r="50" fill="none" stroke="#1d3328" stroke-width="11"/><circle id="ringFg" cx="59" cy="59" r="50" fill="none" stroke="var(--ok)" stroke-width="11" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"/></svg><b id="ringTxt">0%</b></div><div><h2 id="progTxt">Hoje</h2><p id="progMsg">Ação mínima conta. Descanso legítimo também.</p></div></div>
+<h2 class="sec">Seu dia</h2><div id="lists"></div><div class="ind3" id="ind3" aria-label="Indicadores"></div>
 </section>
 <section id="viewW" hidden></section>
 <section id="viewO" hidden></section>
@@ -895,7 +945,7 @@ function pct(a,b){return b?Math.round(a/b*100):null}
 function $(i){return document.getElementById(i)}
 var T=ds(new Date()),OPEN=null,OPENG=null,OPENT=null,WK,MO;
 function mon(s){return add(s,-((wd(s)+6)%7))}
-function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').textContent=DF[wd(T)]+', '+fd(T)}
+function setT(){T=ds(new Date());WK=mon(T);MO=T.slice(0,7);$('date').innerHTML='<span class="cal-ic" aria-hidden="true">▦</span>Hoje, '+ +T.slice(8)+' de '+MN[+T.slice(5,7)-1];$('weekday').textContent=DF[wd(T)][0].toUpperCase()+DF[wd(T)].slice(1)}
 function warn(m,good){var w=$('warn');w.textContent=m;w.hidden=!m;w.className=good?'ok':''}
 function save(){
  if(!DEMO&&LASTRAW!==null&&rawNow()!==LASTRAW){load();render();warn('Os dados foram alterados em outra aba ou janela. Recarreguei a versão mais recente; confira e refaça a alteração se precisar.');return false}
@@ -919,7 +969,7 @@ function row(a,late){
  var pi=a.kind==='task'?Core.postponeInfo(S,a):null;
  var cls='p'+a.pri+(s==='done'?' done':'')+(s==='cancelled'||s==='rest'?' off':'')+(late?' late':'');
  var tag=(late?'atrasada desde '+fd(a.date):a.sec?esc(a.sec):a.kind==='habit'?'hábito':'tarefa de hoje')+(LB[s]&&s!=='done'?' · '+LB[s]:'')+(o.note?' · “'+esc(o.note)+'”':'')+(pi&&pi.count?' · adiada '+pi.count+'×':'');
- var h='<li class="act '+cls+'" data-id="'+esc(a.id)+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><div class="t">'+esc(a.title)+'<div class="tag">'+tag+'</div></div>'+(a.pri==2?'<span class="dot" aria-label="Prioridade alta"></span>':'')+'<button class="ico more" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">⋯</button></div>';
+ var AIC={'Saúde e sustentabilidade':'🏋️','Patrimônio e renda':'🪙','Serviços de imagem':'💻','Balanço':'⚖️','Infraestrutura':'🖥️','Metas':'🎯'};var h='<li class="act '+cls+'" data-id="'+esc(a.id)+'"><div class="rw"><button class="chk" data-a="tg" data-id="'+esc(a.id)+'" aria-pressed="'+(s==='done')+'" aria-label="'+(s==='done'?'Desmarcar':'Concluir')+': '+esc(a.title)+'">'+(s==='done'?'✓':'')+'</button><span class="aic" aria-hidden="true">'+(AIC[a.sec]||(a.kind==='habit'?'↻':'✓'))+'</span><div class="t">'+esc(a.title)+'<div class="tag">'+(a.kind==='habit'?'hábito':'tarefa')+' · hoje'+(tag?' · '+tag:'')+'</div></div><span class="chev" aria-hidden="true">›</span>'+(a.pri==2?'<span class="dot" aria-label="Prioridade alta"></span>':'')+'<button class="ico more" data-a="op" data-id="'+esc(a.id)+'" aria-label="Mais opções">⋯</button></div>';
  if(OPEN===a.id){
   var bs=[['partial','Parcial']];if(a.kind==='task')bs.push(['postponed','Adiar']);bs.push(['cancelled','Cancelar']);if(a.kind==='habit')bs.push(['rest','Descanso']);bs.push(['pending','Limpar']);
   h+='<div class="pan"><div class="seg">'+bs.map(function(b){return '<button data-a="st" data-s="'+b[0]+'" data-id="'+esc(a.id)+'">'+b[1]+'</button>'}).join('')+'</div><input id="nt" placeholder="Justificativa (salva ao escolher o estado)" maxlength="140" value="'+esc(o.note||'')+'" aria-label="Justificativa">';
@@ -934,17 +984,17 @@ function renderH(){
  var td=S.acts.filter(function(a){return el(a,T)});
  var hb=td.filter(function(a){return a.kind==='habit'}).sort(sp),on=td.filter(function(a){return a.kind==='task'}).sort(sp);
  var x=day(T),off=td.length-x.p;
- var pc=x.p?Math.round(x.n/x.p*100):0;$('ringFg').style.strokeDashoffset=264-(264*pc/100);$('ringTxt').textContent=pc+'%';
- $('progTxt').textContent=!x.p?'Nada planejado hoje':x.n===x.p?'Dia fechado. Descanso legítimo.':x.n+' de '+x.p+' feitos hoje'+(x.pa?' · '+x.pa+' parcial':'');
+ var pc=x.p?Math.round(x.n/x.p*100):0;$('ringFg').style.strokeDashoffset=314-(314*pc/100);$('ringTxt').textContent=pc+'%';$('progMsg').textContent=!x.p?'Nada planejado. Toque no + para começar.':x.n===x.p?'Dia fechado. Descanso legítimo também.':pc>=50?'Bom progresso. Continue no seu ritmo.':'Comece pelo próximo item. Ação mínima conta.';var _ob=(S.strat&&S.strat.objs||[]).filter(function(o){return !o.arch&&(o.st==='andamento'||o.st==='nao_iniciado')}).length;$('ind3').innerHTML='<div class="ind late-ind"><small>⚠ Atrasadas</small><b>'+late.length+(late.length===1?' item':' itens')+'</b></div><div class="ind"><small>◎ Objetivos ativos</small><b>'+_ob+'</b></div><div class="ind"><small>▦ Setores</small><b>'+SEC.length+'</b></div>';
+ $('progTxt').textContent=!x.p?'0 de 0 feitos':x.n+' de '+x.p+' feitos'+(x.pa?' · '+x.pa+' parcial':'');
  $('lists').innerHTML=(sec('Atrasadas',late,true)+sec('Tarefas de hoje',on,false)+sec('Hábitos',hb,false))||'<div class="emptyc"><b>Comece por aqui</b><p>Toque no botão + e escreva um hábito (repete todo dia) ou uma tarefa de hoje.</p><button class="btn2" data-help="hoje">Como funciona</button> <button class="btn2" data-demo="1">Ver demonstração</button></div>'}
 function renderW(){
  var h='<h2 class="sec" style="margin-top:0">Semana de '+fd(WK)+' a '+fd(add(WK,6))+'</h2><ul>',over=0,tp=0,tm=0;
  for(var i=0;i<7;i++){var d=add(WK,i),x=day(d),cp=Core.capacity(S,d),ic=cp.ic;if(cp.level==='sobrecarga')over++;
   h+='<li class="'+(d===T?'today':'')+'"><div class="rw"><div class="t"><b>'+DN[wd(d)]+' '+fd(d)+'</b><div class="tag">'+x.n+' de '+x.p+' concluídas · '+(cp.planned/60).toFixed(1)+' h de '+(cp.avail/60).toFixed(1)+' h</div></div><span class="ic '+(cp.level==='sobrecarga'?'bad':cp.level==='exigente'?'warn':'ok')+'">'+(ic===null?'—':(ic===Infinity?'∞':ic)+'%')+'</span></div></li>'}
- var wk=Core.weekCapacity(S,WK);h+='</ul><div class="tag" style="margin-top:8px">Semana: '+(wk.planned/60).toFixed(1)+' h planejadas de '+(wk.avail/60).toFixed(1)+' h disponíveis ('+(wk.ic===null?'—':wk.ic===Infinity?'sem capacidade':wk.ic+'%')+')'+(wk.unsized?' · '+wk.unsized+' ocorrência(s) sem duração estimada':'')+'</div><div class="how">Capacidade = tempo planejado ÷ tempo disponível. Até '+S.cfg.margin+'% é margem de segurança, de '+S.cfg.margin+'% a 100% é exigente e acima de 100% é sobrecarga. É só um alerta, a decisão é sua.</div>';
+ var wk=Core.weekCapacity(S,WK);h+='</ul><details><summary>Carga da semana</summary><div class="dx"><div class="tag" style="margin-top:8px">Semana: '+(wk.planned/60).toFixed(1)+' h planejadas de '+(wk.avail/60).toFixed(1)+' h disponíveis ('+(wk.ic===null?'—':wk.ic===Infinity?'sem capacidade':wk.ic+'%')+')'+(wk.unsized?' · '+wk.unsized+' ocorrência(s) sem duração estimada':'')+'</div><div class="how">Capacidade = tempo planejado ÷ tempo disponível. Até '+S.cfg.margin+'% é margem de segurança, de '+S.cfg.margin+'% a 100% é exigente e acima de 100% é sobrecarga. É só um alerta, a decisão é sua.</div></div></details>';
  if(over)h+='<div class="insight" style="margin-top:12px">'+over+' dia(s) desta semana passam da capacidade. Considere mover ou reduzir atividades.</div>';
  var gs=S.goals.filter(function(g){return g.scope==='week'&&g.period===WK}),n=gs.filter(function(g){return g.done}).length;
- h+='<h2 class="sec">Objetivos da semana</h2><div class="grow"><input class="f" id="win" placeholder="Objetivo da semana" maxlength="120" aria-label="Novo objetivo"><button data-a="wadd">Adicionar</button></div><div class="prog"><i style="width:'+(gs.length?n/gs.length*100:0)+'%"></i></div><div class="tag">'+(gs.length?n+' de '+gs.length+' concluídos':'')+'</div>';
+ h+='<h2 class="sec">Objetivos da semana</h2><details class="newd"><summary>+ Novo objetivo da semana</summary><div class="grow"><input class="f" id="win" placeholder="Objetivo da semana" maxlength="120" aria-label="Novo objetivo"><button data-a="wadd">Adicionar</button></div></details><div class="prog"><i style="width:'+(gs.length?n/gs.length*100:0)+'%"></i></div><div class="tag">'+(gs.length?n+' de '+gs.length+' concluídos':'')+'</div>';
  h+=gs.length?'<ul>'+gs.map(function(g){return '<li class="'+(g.done?'done':'')+'"><div class="rw"><button class="chk" data-a="wtg" data-id="'+esc(g.id)+'" aria-label="Concluir">'+(g.done?'✓':'')+'</button><div class="t">'+esc(g.title)+'</div><button class="ico" data-a="wrm" data-id="'+esc(g.id)+'">Apagar</button></div></li>'}).join('')+'</ul>':'<p class="empty">Defina de 1 a 3 objetivos para esta semana.</p>';
  $('viewW').innerHTML=h}
 function emv(g){return Core.progress(g)}
@@ -961,7 +1011,7 @@ function goalHtml(g){
  h='<li><div class="rw"><div class="t"><b>'+esc(g.title)+'</b><div class="tag">alvo '+esc(g.target)+' '+esc(g.unit||'')+(g.inv?' (menor é melhor)':'')+(g.sec?' · '+esc(g.sec):'')+'</div></div><button class="ico" data-a="mh" data-id="'+id+'">Histórico</button><button class="ico" data-a="mrm" data-id="'+id+'">Arquivar</button></div>'+
  '<div class="prog" style="margin:10px 0 6px"><i style="width:'+Math.min(100,e||0)+'%"></i></div>'+
  '<div class="rw"><span class="tag" style="flex:1">'+(g.actual===null||g.actual===undefined?'Sem medição':'Atual: '+esc(g.actual)+' '+esc(g.unit||''))+(g.base?' · inicial '+esc(g.base.value):'')+(g.inv&&+g.target===0&&!g.base?' · defina o valor inicial para calcular o progresso':'')+'</span><span class="ic">'+(e===null?'—':e+'%')+'</span></div>'+
- '<div class="grow" style="margin:8px 0 0"><input type="number" step="any" data-f="v" placeholder="Realizado" aria-label="Realizado"><input type="date" data-f="d" value="'+T+'" max="'+T+'" aria-label="Data da medição"><button data-a="mrec" data-id="'+id+'">Registrar medição</button></div>';
+ '<details style="margin-top:8px"><summary>Registrar medição</summary><div class="dx"><div class="grow" style="margin:8px 0 0"><input type="number" step="any" data-f="v" placeholder="Realizado" aria-label="Realizado"><input type="date" data-f="d" value="'+T+'" max="'+T+'" aria-label="Data da medição"><button data-a="mrec" data-id="'+id+'">Registrar medição</button></div></div></details>';
  if(g.inv&&!g.base)h+='<div class="grow" style="margin:0"><input type="number" step="any" data-f="bv" placeholder="Valor inicial'+(hist.length?' (1ª medição: '+esc(hist[0].value)+')':'')+'" aria-label="Valor inicial"><button data-a="mbs" data-id="'+id+'">Definir valor inicial</button></div>';
  h+='<div class="bd" style="margin-top:0"><button data-a="mta" data-id="'+id+'">Alterar alvo</button></div>';
  if(OPENT===g.id)h+='<div class="pan"><div class="tag">Alvo atual: '+esc(g.target)+'. Os alvos anteriores continuam no histórico.</div><input type="number" step="any" data-f="nt" placeholder="Novo alvo" aria-label="Novo alvo"><input data-f="nr" maxlength="140" placeholder="Justificativa (obrigatória)" aria-label="Justificativa"><button class="ico" data-a="mts" data-id="'+id+'">Salvar alvo</button></div>';
@@ -969,7 +1019,7 @@ function goalHtml(g){
 function renderO(){
  var gs=S.goals.filter(function(g){return g.scope==='month'&&g.period===MO&&!g.arch}),pm=add(MO+'-01',-1).slice(0,7);
  var pg=S.goals.filter(function(g){return g.scope==='month'&&g.period===pm&&!g.arch}),hit=pg.filter(function(g){return emv(g)>=100}).length;
- var h='<h2 class="sec">Metas do mês</h2><div class="grow"><select class="f" id="mty" aria-label="Tipo de meta"><option value="feito">Só concluir (sem número)</option><option value="custo">Com custo (R$)</option><option value="numero">Com número (kg, dias…)</option></select><input class="f" id="mt" placeholder="Meta do mês (ex.: Finalizar o app)" maxlength="120" aria-label="Meta"><input id="mv" style="display:none" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" style="display:none" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" style="display:none" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" style="display:none" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div>';
+ var h='<h2 class="sec">Metas do mês</h2><details class="newd"><summary>+ Nova meta</summary><div class="grow"><select class="f" id="mty" aria-label="Tipo de meta"><option value="feito">Só concluir (sem número)</option><option value="custo">Com custo (R$)</option><option value="numero">Com número (kg, dias…)</option></select><input class="f" id="mt" placeholder="Meta do mês (ex.: Finalizar o app)" maxlength="120" aria-label="Meta"><input id="mv" style="display:none" type="number" step="any" placeholder="Valor-alvo" aria-label="Valor-alvo"><input id="mu" style="display:none" placeholder="Unidade (R$, kg, dias)" maxlength="12" aria-label="Unidade"><select id="mi" style="display:none" aria-label="Sentido"><option value="0">Maior é melhor</option><option value="1">Menor é melhor</option></select><select id="ms" aria-label="Setor"><option value="">Sem setor</option>'+SEC.map(function(s){return '<option>'+s+'</option>'}).join('')+'</select><input id="mb" style="display:none" type="number" step="any" placeholder="Valor inicial (meta de redução)" aria-label="Valor inicial"><button data-a="madd">Adicionar meta</button></div></details>';
  h+=gs.length?'<ul>'+gs.map(goalHtml).join('')+'</ul>':'<p class="empty">Cadastre metas com valor-alvo e atualize o realizado ao longo do mês.</p>';
  h+='<div class="how">Meta de concluir: só marcar como feito. Meta com custo ou número: informe o alvo e registre quanto já avançou; o percentual sai sozinho.'+(pg.length?' Mês anterior: '+hit+' de '+pg.length+' metas atingidas.':'')+'</div>';
  $('viewO').classList.toggle('past',MO!==T.slice(0,7));$('viewO').innerHTML=calHtml()+h}
@@ -1000,10 +1050,10 @@ function renderM(){
  (function(){var x=teA(28);return '<h2 class="sec">Prioridade A (28 dias)</h2><div class="insight">'+(x.b?x.a+' de '+x.b+' atividades A concluídas'+(x.v!==null?' · TE_A '+x.v+'%':' · dados insuficientes para percentual (mínimo 10)'):'Nenhuma atividade de prioridade A planejada no período.')+'</div>'})()+(sh?'<h2 class="sec">Por setor (28 dias)</h2><div class="insight">'+sh+'</div>':'')+
  (pl?'<h2 class="sec">Adiamentos (28 dias)</h2><div class="insight">'+pl+'</div>':'')+
  '<p class="how">Taxa = concluídas ÷ planejadas elegíveis. Cancelamentos, descansos e ocorrências adiadas saem da conta; o adiamento conta uma vez por compromisso. Parcial não conta como concluída. Dia consistente = taxa do dia igual ou acima do limite. Definições completas em METRICS.md.</p>'+
- '<h2 class="sec">Ajustes e dados</h2><div class="grow"><label class="tag">Limite de consistência (%)<input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'"></label><label class="tag">Margem de segurança (%)<input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'"></label></div>'+
+ '<details><summary>Ajustes, backup e dados</summary><div class="dx"><div class="grow"><label class="tag">Limite de consistência (%)<input id="th" type="number" min="10" max="100" value="'+S.cfg.th+'"></label><label class="tag">Margem de segurança (%)<input id="mg" type="number" min="1" max="100" value="'+S.cfg.margin+'"></label></div>'+
  '<h2 class="sec">Horas disponíveis por dia</h2><div class="tag" style="margin-bottom:8px">Tempo que você realmente pode dedicar às atividades planejadas. Não é o tempo livre total e não precisa ser preenchido.</div><div class="grow" style="grid-template-columns:repeat(4,1fr)">'+av+'</div>'+
  '<div class="bd"><button data-a="exp">Exportar</button><button data-a="imp">Importar</button></div><input type="file" id="file" accept="application/json" hidden>'+
- (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')}
+ (lg?'<h2 class="sec">Últimas alterações</h2>'+lg:'')+'</div></details>'}
 function render(){[renderM,renderH,renderW,renderO,renderE].forEach(function(f){try{f()}catch(e){}})}
 
 var Y=Core.Strat,OPENE=null,STL={nao_iniciado:'não iniciado',andamento:'em andamento',concluido:'concluído',suspenso:'suspenso',cancelado:'cancelado'};
@@ -1210,11 +1260,11 @@ function painelHtml(){
   var gs=S.goals.filter(function(g){return g.scope==='month'&&g.sec===sec&&!g.arch}).length;
   var ac=S.acts.filter(function(a){return a.sec===sec&&!a.arch}).length;
   return '<div class="rw" style="justify-content:space-between;padding:4px 0"><span>'+esc(sec)+'</span><span class="tag">'+at+' objetivo(s) ativo(s)'+(dn?' · '+dn+' concluído(s)':'')+' · '+gs+' meta(s) · '+ac+' atividade(s)</span></div>'}).join('');
- return '<h2 class="sec" style="margin-top:0">Painel dos setores</h2><div class="insight">'+rows+'</div>'}
+ return '<details><summary>Painel dos setores</summary><div class="dx">'+rows+'</div></details>'}
 function decHtml(){
  var ds2=govBox().decisions.slice().reverse();
  var list=ds2.length?ds2.map(function(d){return '<div class="tag" style="padding:3px 0">'+fd(d.at)+' · <b>'+esc(d.text)+'</b>'+(d.why?' · '+esc(d.why):'')+(d.who?' · resp.: '+esc(d.who):'')+(d.review?' · revisar '+fd(d.review):'')+' · '+esc(d.status)+'</div>'}).join(''):'<div class="tag">Nenhuma decisão registrada ainda. As decisões da Assembleia entram aqui.</div>';
- return '<h2 class="sec">Decisões e auditoria</h2><div class="insight">'+list+'</div><div class="grow"><input class="f" id="dtx" maxlength="200" placeholder="Decisão" aria-label="Decisão"><input id="dwhy" maxlength="200" placeholder="Justificativa" aria-label="Justificativa"><input id="dwho" maxlength="60" placeholder="Responsável" aria-label="Responsável"><input id="drev" type="date" aria-label="Prazo de revisão"><button data-a="dadd">Registrar decisão</button></div>'}
+ return '<details><summary>Decisões e auditoria</summary><div class="dx"><div class="insight">'+list+'</div><div class="grow"><input class="f" id="dtx" maxlength="200" placeholder="Decisão" aria-label="Decisão"><input id="dwhy" maxlength="200" placeholder="Justificativa" aria-label="Justificativa"><input id="dwho" maxlength="60" placeholder="Responsável" aria-label="Responsável"><input id="drev" type="date" aria-label="Prazo de revisão"><button data-a="dadd">Registrar decisão</button></div></div></details>'}
 function initUX(){if(!Store.locked&&!Store.recovery&&needsOnboarding(S)&&!seen())onboard()}
 
 window.addEventListener('storage',function(e){if(DEMO||e.key!=='constancia-v3')return;load();render();warn('Dados atualizados em outra aba ou janela; esta tela foi recarregada com a versão mais recente.',true)});
